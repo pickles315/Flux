@@ -2,7 +2,7 @@
 
 **Fluxwave '84 Edition** is a desktop development environment for creating, building, testing, and exporting operating systems.
 
-Flux combines a VS Code-inspired workspace with tools that will eventually make OS development—from bootloaders to kernels—more approachable.
+Flux combines a VS Code-inspired workspace with tools that make OS development—from bootloaders to kernels—more approachable.
 
 ## Project status
 
@@ -73,31 +73,31 @@ NASM and Zig can be installed directly inside Flux. QEMU setup is offered throug
 - QEMU setup is offered through a user-approved, checksum-verified Windows installer. The publisher labels its Windows builds experimental and reports that the signing certificate is expired; Flux displays this warning and never runs the installer silently. Zig provides the freestanding x86 C/C++ cross-compiler and linker path, so a separate i686-elf GCC installation is optional.
 - See [toolchain/README.md](toolchain/README.md) for configuration examples.
 
-### Phase 4 — Project Templates
+### Phase 4 — Templates, Build & Run
 
-- [ ] Empty OS project.
-- [ ] Basic NASM OS template.
+This phase combines the previous Project Templates and Build & Run milestones into one end-to-end workflow: **create a project → write code → build → run it in QEMU**.
+
+- [ ] New Project wizard with template selection, project name, and save location.
+- [ ] Empty OS project template.
+- [ ] Basic NASM OS / bootloader template.
 - [ ] 16-bit bootloader template.
 - [ ] 32-bit protected-mode OS template.
-- [ ] 64-bit kernel starter.
-- [ ] Custom project names and locations.
-- [ ] Project configuration file.
-- [ ] Template documentation.
+- [ ] 64-bit kernel starter template.
+- [ ] Freestanding C-kernel template.
+- [ ] Generate starter source files and project configuration automatically.
+- [ ] Document each included template and its build requirements.
+- [ ] BUILD and RUN actions in the workspace.
+- [ ] Automatically compile and link project sources using the selected build profile.
+- [ ] Generate bootable images where supported by the project template.
+- [ ] Launch the built output in QEMU.
+- [ ] Show build logs and errors, with navigation to relevant source files.
+- [ ] Emulator controls: start, stop, pause, resume, restart, and reset.
+- [ ] Configurable emulator settings and screenshot support.
 
-### Phase 5 — Build & Run
+### Phase 5 — Export System
 
-- [ ] BUILD and RUN buttons.
-- [ ] Automatic source compilation and linking.
-- [ ] Bootable image generation.
-- [ ] Automatic emulator launching.
-- [ ] Build logs and error navigation.
-- [ ] Emulator restart, stop, pause, and reset controls.
-- [ ] Emulator screenshots and configurable settings.
-
-### Phase 6 — Export System
-
-- [ ] EXPORT button.
-- [ ] Export bootable ISO images.
+- [ ] EXPORT action.
+- [ ] Export bootable ISO images where supported.
 - [ ] Export raw disk images (.img).
 - [ ] Export binary files (.bin).
 - [ ] Export ELF files (.elf).
@@ -109,7 +109,7 @@ NASM and Zig can be installed directly inside Flux. QEMU setup is offered throug
 
 Only formats compatible with the selected project should be offered.
 
-### Phase 7 — Flux Extensions
+### Phase 6 — Flux Extensions
 
 - [ ] Extension manager.
 - [ ] Install, remove, and update extensions.
@@ -120,7 +120,7 @@ Only formats compatible with the selected project should be offered.
 - [ ] Boot Designer and Code Snippets extensions.
 - [ ] Future Flux Marketplace.
 
-### Phase 8 — ChatGPT Integration
+### Phase 7 — ChatGPT Integration
 
 Build an official Flux connector for ChatGPT using a custom MCP server, rather than a separate API-powered chatbot.
 
@@ -147,7 +147,7 @@ Security requirements:
 
 The goal is to use ChatGPT's supported MCP integration and the user's ChatGPT account, rather than requiring a separate OpenAI API chatbot. Availability and usage limits will depend on the supported ChatGPT integration.
 
-### Phase 9 — Polish & Quality of Life
+### Phase 8 — Polish & Quality of Life
 
 - [ ] Welcome animations.
 - [ ] Custom application icon.
@@ -161,7 +161,7 @@ The goal is to use ChatGPT's supported MCP integration and the user's ChatGPT ac
 - [ ] Update checker.
 - [ ] Performance optimization.
 
-### Phase 10 — Release & Distribution
+### Phase 9 — Release & Distribution
 
 - [x] Automatic version numbering workflow.
 - [x] GitHub Actions Windows build/release workflow foundation.
@@ -180,7 +180,7 @@ The automated release workflow is part of the project and should be preserved as
 
 1. Flux should be approachable for beginners and useful to experienced OS developers.
 2. Users should not need to install bundled development tools such as NASM or QEMU separately.
-3. Building and testing an OS should be as simple as pressing RUN.
+3. Creating, building, and testing an OS should be as simple as a guided project workflow and pressing RUN.
 4. Exported operating systems should work independently of Flux.
 5. Extensions should be modular and secure.
 6. ChatGPT integration should use a supported ChatGPT connection rather than requiring a separate API-powered chatbot.
@@ -193,7 +193,8 @@ The automated release workflow is part of the project and should be preserved as
 - **HTML/CSS** — Interface.
 - **JavaScript** — Application logic.
 - **NASM** — Managed assembly toolchain (also included in Windows release builds).
-- **QEMU** — Emulator detection and checksum-verified installation flow; Run integration is planned for Phase 5.
+- **Zig** — Managed freestanding x86 C/C++ cross-compilation and linking.
+- **QEMU** — Emulator detection and checksum-verified installation flow; project Run integration is planned for Phase 4.
 - **MCP** — Planned ChatGPT integration.
 - **GitHub Actions** — Automated builds and releases.
 - **Inno Setup** — Planned Windows installer.
