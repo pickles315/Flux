@@ -81,6 +81,10 @@ jobs:
           & (Join-Path $target 'nasm.exe') -v
           if ($LASTEXITCODE -ne 0) { throw 'Bundled NASM failed its version check.' }
 
+      - name: Bundle QEMU for Windows releases
+        shell: pwsh
+        run: ./scripts/bundle-qemu.ps1
+
       - name: Validate project templates with NASM
         run: npm run check:templates
 

@@ -39,7 +39,6 @@ async function showToolchain(){
   }catch(e){host.textContent=e.message;status("Toolchain error")}
 }
 $("install-zig").onclick=async()=>{const btn=$("install-zig"),host=$("toolchain-status");btn.disabled=true;btn.textContent="VERIFYING / INSTALLING…";host.textContent="Downloading Zig 0.17.1 and verifying its SHA-256 checksum…";try{const r=await window.flux.installZig();host.textContent=r.name+" "+r.version+" installed.";await showToolchain()}catch(e){host.textContent="Zig installation failed: "+e.message;status("Install failed")}finally{btn.disabled=false;btn.textContent="INSTALL ZIG C/C++"}};
-$("install-qemu").onclick=async()=>{if(!confirm("QEMU for Windows is an experimental third-party build. Its publisher warns that the installer is signed with an expired certificate. Flux will verify the published SHA-512 checksum, then open the installer for you to review and complete manually. Continue?"))return;const btn=$("install-qemu"),host=$("toolchain-status");btn.disabled=true;btn.textContent="DOWNLOADING…";host.textContent="Downloading QEMU 11.1.0 and verifying SHA-512…";try{const r=await window.flux.installQemu();host.textContent=r.notice;status("QEMU installer opened")}catch(e){host.textContent="QEMU installation failed: "+e.message;status("Install failed")}finally{btn.disabled=false;btn.textContent="INSTALL QEMU"}};
 $("toolchain-check").onclick=showToolchain;
 $("toolchain-refresh").onclick=showToolchain;
 $("build-project").onclick=async()=>{

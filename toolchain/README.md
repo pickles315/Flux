@@ -1,10 +1,10 @@
 # Flux toolchain
 
-Flux checks its managed tool folder first, then bundled `toolchain/bin`, then the system PATH.
+Flux checks its managed tool folder first, then bundled `toolchain/bin` and `toolchain/qemu`, then the system PATH. Windows releases include QEMU 11.1.0 with its runtime DLLs and BIOS firmware, so users do not need to install QEMU separately.
 
 Use **INSTALL NASM** in the Toolchain panel to download and install NASM 3.02 from the official NASM distribution. It is stored in the app's user data folder and does not require administrator access.
 
-Zig is available as a managed freestanding C/C++ compiler and linker driver. QEMU setup is offered through a checksum-verified interactive installer with an explicit warning because the Windows builds are experimental and the publisher reports an expired signing certificate.
+Zig is available as a managed freestanding C/C++ compiler and linker driver. The Windows release workflow downloads QEMU 11.1.0, verifies its published SHA-512 checksum, stages the emulator, required DLLs, and BIOS firmware into the app bundle, and validates the executable.
 
 ## NASM flat binary
 
@@ -68,4 +68,4 @@ Use **INSTALL ZIG C/C++** to install the official Zig 0.17.1 Windows archive. Fl
 
 ## QEMU
 
-Use **INSTALL QEMU** to download the QEMU 11.1.0 Windows installer. Flux verifies the published SHA-512 before opening it. The installer is third-party, experimental, and its publisher reports that the code-signing certificate is expired. Flux displays this warning, does not run the installer silently, and asks the user to complete the installation. The suggested install directory is inside Flux user data; refresh Toolchain status after setup.
+QEMU is included in the Windows installer and portable release. Flux automatically detects the bundled `qemu-system-i386.exe` and passes the bundled BIOS firmware directory to the emulator. No separate QEMU setup step is required.

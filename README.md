@@ -60,7 +60,7 @@ Phases 1–4 have been implemented. Flux now includes the Electron foundation, c
 - [x] Surface build output and failures in the Output/Problems panels.
 - [x] Debug and Release build profiles.
 
-NASM and Zig can be installed directly inside Flux. QEMU setup is offered through a user-approved, checksum-verified Windows installer. The QEMU Windows publisher labels its builds experimental and reports that its signing certificate is expired; Flux displays this warning and never runs the installer silently. Zig provides the freestanding x86 C/C++ cross-compiler and linker path, so a separate i686-elf GCC installation is optional.
+NASM and Zig can be installed directly inside Flux. Windows releases include QEMU, so users do not need to install the emulator separately. Zig provides the freestanding x86 C/C++ cross-compiler and linker path, so a separate i686-elf GCC installation is optional.
 
 ### Phase 3 implementation notes
 
@@ -70,7 +70,7 @@ NASM and Zig can be installed directly inside Flux. QEMU setup is offered throug
 - Build types: `nasm-flat`, `nasm-elf`, and `c-kernel`.
 - Multi-file NASM projects can assemble ELF objects and link them with either an i686 ELF linker or the managed Zig linker driver.
 - Compiler diagnostics are collected for the Problems panel.
-- QEMU setup is offered through a user-approved, checksum-verified Windows installer. The publisher labels its Windows builds experimental and reports that the signing certificate is expired; Flux displays this warning and never runs the installer silently. Zig provides the freestanding x86 C/C++ cross-compiler and linker path, so a separate i686-elf GCC installation is optional.
+- Windows releases bundle QEMU 11.1.0, its runtime DLLs, and BIOS firmware. The release workflow verifies the publisher's SHA-512 checksum before staging the files. Zig provides the freestanding x86 C/C++ cross-compiler and linker path, so a separate i686-elf GCC installation is optional.
 - See [toolchain/README.md](toolchain/README.md) for configuration examples.
 
 ### Phase 4 — Templates, Build & Run
