@@ -1,12 +1,7 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Flux</title>
-<style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101116;color:#f4f4f7;font:16px system-ui,sans-serif}.card{text-align:center;max-width:560px;padding:48px 32px}h1{font-size:52px;margin:0 0 12px;letter-spacing:-2px}p{color:#a6a7b2;line-height:1.6}
-</style>
-</head>
-<body><main class="card"><h1>Flux</h1><p>A new project is coming soon.</p></main></body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b16"><title>Flux — OS Development Studio</title><link rel="stylesheet" href="desktop/styles.css"></head><body>
+<div class="app"><header class="top"><div class="brand"><b class="logo">F<span>✳</span></b><div><strong>FLUX</strong><small>FLUXWAVE '84 EDITION</small></div></div><div class="top-center">OPERATING SYSTEM DEVELOPMENT STUDIO</div><div class="local"><i></i> LOCAL WORKSPACE</div></header>
+<main id="welcome" class="welcome"><section class="hero"><div class="eyebrow">✳ &nbsp; YOUR NEXT SYSTEM STARTS HERE</div><h1>Build something<br><em>that boots.</em></h1><p>A dedicated workspace for creating, testing, and shaping your own operating systems.</p><div class="actions"><button id="create" class="action primary"><b>＋</b><span><strong>Create Project</strong><small>Start a new OS project</small></span><i>↗</i></button><button id="open" class="action"><b>▰</b><span><strong>Open Project</strong><small>Open an existing project folder</small></span><i>↗</i></button></div></section>
+<section class="recent"><div class="recent-head"><div><div class="eyebrow">WORKSPACE</div><h2>Recent projects</h2></div><small id="count">0 PROJECTS</small></div><div id="recent-list"></div><div id="empty" class="empty"><b>⌁</b><strong>No projects yet</strong><p>Create your first project or open an existing folder to get started.</p></div></section><footer>FLUX / BUILD YOUR OWN WORLD <span>FOUNDATION PREVIEW <b>01</b></span></footer></main>
+<main id="workspace" class="workspace hidden"><aside class="rail"><b>▤</b><span>⌕</span><i></i><span>⚙</span></aside><aside class="explorer"><div>EXPLORER <button id="home" title="Back to welcome">⌂</button></div><p>⌄ &nbsp; ▰ &nbsp; <strong id="tree-name">PROJECT</strong></p><small>Your project files will appear here. The file explorer and code editor arrive in Phase 2.</small><label>● &nbsp; WORKSPACE READY</label></aside><section class="editor"><div class="tab">✳ &nbsp; Welcome</div><div class="center"><div class="orb">F<span>✳</span></div><div class="eyebrow">PROJECT OPENED SUCCESSFULLY</div><h2 id="project-title">Your project</h2><p id="project-path"></p><div class="ready">✓ &nbsp; <span><b>Workspace is ready</b><small>Project folder and settings are saved on this device.</small></span></div><div class="next"><small>COMING IN PHASE 2</small><b>Code editor &amp; file explorer</b><p>Next up: Monaco Editor, source tabs, syntax highlighting, and project file browsing.</p></div></div></section></main>
+<footer class="status"><span>● &nbsp; <b id="status">READY</b></span><span>FLUXWAVE '84 &nbsp;&nbsp; LOCAL &nbsp;&nbsp; PHASE 01</span></footer></div>
+<div id="modal" class="backdrop hidden"><section class="dialog"><button id="close" class="x">×</button><small>NEW WORKSPACE / 01</small><h2>Create a project</h2><p>Give your operating system project a name. Flux will create its folder and starter project files.</p><label for="name">PROJECT NAME</label><input id="name" maxlength="64" placeholder="MyOperatingSystem"><div id="error" class="error"></div><div class="buttons"><button id="cancel">Cancel</button><button id="confirm">Choose location ↗</button></div></section></div><script src="desktop/renderer.js"></script></body></html>
