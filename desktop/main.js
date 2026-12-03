@@ -24,6 +24,8 @@ ipcMain.handle("flux:search-files",async(_,query)=>{const q=String(query||"").to
 ipcMain.handle("flux:run-command",async(_,command)=>new Promise(resolve=>execFile("powershell.exe",["-NoLogo","-NoProfile","-NonInteractive","-Command",String(command||"")],{cwd:needRoot(),windowsHide:true,timeout:30000,maxBuffer:1048576},(err,out,stderr)=>resolve([out,stderr,err?.killed?"Command timed out.":""].filter(Boolean).join("\n")||(err?err.message:"Command completed.")))));
 ipcMain.handle("flux:toolchain-status",async()=>toolchain.getToolchainStatus(app));
 ipcMain.handle("flux:install-nasm",async()=>toolchain.installNasm(app));
+ipcMain.handle("flux:install-zig",async()=>toolchain.installZig(app));
+ipcMain.handle("flux:install-qemu",async()=>toolchain.installQemu(app));
 ipcMain.handle("flux:build-project",async(_,profile)=>toolchain.buildProject(app,needRoot(),profile==="release"?"release":"debug"));
 }
 function createWindow(){win=new BrowserWindow({width:1440,height:900,minWidth:1000,minHeight:650,backgroundColor:"#090b16",title:"Flux — OS Development Studio",autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.loadFile(path.join(__dirname,"..","index.html"))}
