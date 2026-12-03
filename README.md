@@ -6,9 +6,9 @@ Flux combines a VS Code-inspired workspace with tools that make OS development�
 
 ## Project status
 
-**Current milestone: Phase 3 — OS Development Toolchain (complete)**
+**Current milestone: Phase 5 — Export System**
 
-The Electron foundation and editor are in place. Phase 3 adds managed NASM and Zig toolchains, checksum-verified QEMU setup, tool detection, and build profiles for flat binaries, linked NASM ELF projects, and freestanding C kernels.
+Phases 1–4 have been implemented. Flux now includes the Electron foundation, code editor, managed OS-development toolchains, project templates, build workflows, and QEMU Run support for compatible BIOS projects. Phase 4's implementation is complete; automated template validation and hands-on Windows runtime testing remain verification tasks.
 
 ## What's implemented
 
@@ -75,7 +75,7 @@ NASM and Zig can be installed directly inside Flux. QEMU setup is offered throug
 
 ### Phase 4 — Templates, Build & Run
 
-**Implementation complete; automated validation and Windows runtime testing are pending.** BIOS Run is supported for the 16-bit and 32-bit BIOS templates. The empty, C-kernel, and 64-bit starter templates can be built where their toolchain is configured, but are not directly bootable through the current Run action.
+**Phase 4 implementation complete.** The templates, build workflow, and QEMU Run integration are implemented. Automated template validation and hands-on Windows runtime testing are still pending, so the phase is feature-complete but not yet fully verified. BIOS Run is supported for the 16-bit and 32-bit BIOS templates. The empty, C-kernel, and 64-bit starter templates can be built where their toolchain is configured, but are not directly bootable through the current Run action.
 
 This phase combines the previous Project Templates and Build & Run milestones into one end-to-end workflow: **create a project → write code → build → run it in QEMU**.
 
@@ -197,7 +197,7 @@ The automated release workflow is part of the project and should be preserved as
 - **JavaScript** — Application logic.
 - **NASM** — Managed assembly toolchain (also included in Windows release builds).
 - **Zig** — Managed freestanding x86 C/C++ cross-compilation and linking.
-- **QEMU** — Emulator detection and checksum-verified installation flow; project Run integration is planned for Phase 4.
+- **QEMU** — Emulator detection, checksum-verified installation flow, and Run integration for supported BIOS templates.
 - **MCP** — Planned ChatGPT integration.
 - **GitHub Actions** — Automated builds and releases.
 - **Inno Setup** — Planned Windows installer.
