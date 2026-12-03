@@ -1,24 +1,23 @@
-# Flux
+# Flux — Operating System Development Studio
 
-Flux is currently a clean project shell. The previous video-editor interface and implementation have been removed so the repository is ready for a fresh direction.
+**Fluxwave '84 Edition** is a desktop environment being built specifically for creating, testing, and exporting operating systems.
 
-## Automated Windows releases
+## Phase 1: Foundation
 
-Every push to `main` runs `.github/workflows/release.yml`. GitHub Actions automatically:
+- Electron desktop application shell and Fluxwave '84 welcome screen.
+- Create Project flow with a native folder picker.
+- Open Project flow for existing folders.
+- Recent projects list (up to eight projects).
+- Persistent recent-project and last-workspace state.
+- Secure Electron preload bridge with context isolation enabled.
+- Starter project metadata (flux.project.json) and README for new projects.
 
-- Calculates the next semantic release tag (`v1.0`, `v1.1` … `v1.9`, `v2.0`).
-- Updates the app package version for the build.
-- Builds a Windows app folder and portable executable.
-- Creates an Inno Setup installer.
-- Publishes the installer and portable EXE to a GitHub Release.
+The code editor, file explorer, build tools, emulator, and export system are planned for later phases.
 
-The current app is only a placeholder shell; the release pipeline is retained for future development. Builds are automated, but the placeholder is not a video editor yet.
+## Run locally
 
-## Build locally
+1. Install Node.js 22 or newer.
+2. Run npm install.
+3. Run npm start.
 
-Install Node.js 22 or newer, then run:
-
-```sh
-npm install
-npm start
-```
+The existing GitHub Actions workflow remains responsible for automatic versioning, Windows builds, installer creation, and GitHub Releases.
