@@ -1,0 +1,15 @@
+const $=id=>document.getElementById(id);let recents=[];
+function status(s){$("status").textContent=s.toUpperCase()}
+function welcome(){ $("welcome").classList.remove("hidden");$("workspace").classList.add("hidden");document.title="Flux — OS Development Studio";status("Ready")}
+function workspace(p){if(!p)return welcome();$("welcome").classList.add("hidden");$("workspace").classList.remove("hidden");$("project-title").textContent=p.name;$("project-path").textContent=p.path;$("tree-name").textContent=p.name.toUpperCase();document.title=p.name+" — Flux";status("Project open")}
+function render(){const list=$("recent-list");list.replaceChildren();$("count").textContent=recents.length+(recents.length===1?" PROJECT":" PROJECTS");$("empty").classList.toggle("hidden",recents.length>0);for(const p of recents){const row=document.createElement("div");row.className="recent-item";const open=document.createElement("button");open.className="recent-open";const icon=document.createElement("b");icon.textContent="▰";const info=document.createElement("span"),name=document.createElement("strong"),loc=document.createElement("small");name.textContent=p.name;loc.textContent=p.path;info.append(name,loc);open.append(icon,info);open.onclick=async()=>{try{workspace(await window.flux.openRecentProject(p.path))}catch(e){fail(e)}};const remove=document.createElement("button");remove.className="remove";remove.textContent="×";remove.title="Remove from recent projects";remove.onclick=async()=>{recents=await window.flux.removeRecentProject(p.path);render()};row.append(open,remove);list.append(row)}}
+function fail(e){status("Error");alert(e?.message||"Flux couldn't complete that action.")}
+function closeModal(){$("modal").classList.add("hidden")}
+$("create").onclick=()=>{$("error").textContent="";$("name").value="";$("modal").classList.remove("hidden");$("name").focus()};
+$("close").onclick=$("cancel").onclick=closeModal;
+$("modal").onclick=e=>{if(e.target===$("modal"))closeModal()};
+$("name").onkeydown=e=>{if(e.key==="Enter")$("confirm").click()};
+$("confirm").onclick=async()=>{const n=$("name").value.trim();if(!n){$("error").textContent="Enter a project name first.";return}const b=$("confirm");b.disabled=true;b.textContent="Choose a folder…";$("error").textContent="";try{const p=await window.flux.createProject(n);if(p){closeModal();workspace(p);recents=(await window.flux.getState()).recentProjects;render()}}catch(e){$("error").textContent=e.message||"Couldn't create the project."}finally{b.disabled=false;b.textContent="Choose location ↗"}};
+$("open").onclick=async()=>{try{const p=await window.flux.openProject();if(p)workspace(p);recents=(await window.flux.getState()).recentProjects;render()}catch(e){fail(e)}};
+$("home").onclick=async()=>{try{await window.flux.closeWorkspace();welcome()}catch(e){fail(e)}};
+(async()=>{try{const s=await window.flux.getState();recents=s.recentProjects;render();s.activeProject?workspace(s.activeProject):welcome()}catch(e){fail(e);welcome()}})();
