@@ -50,6 +50,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Check JavaScript syntax
+        run: npm run check:node
+
       - name: Set package version
         shell: pwsh
         run: |
