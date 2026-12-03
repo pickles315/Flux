@@ -37,24 +37,28 @@ The Electron foundation and editor are in place. Phase 3 adds a managed toolchai
 - [x] Keyboard shortcuts, including Ctrl+S to save and Ctrl+P to focus project search.
 - [x] Basic dark/light theme toggle.
 
-**Phase 2 notes:** The terminal panel currently runs PowerShell commands in the active project directory; it is not yet a persistent interactive terminal. The Problems panel is a foundation and will receive compiler diagnostics when the build toolchain is implemented. Theme customization beyond the basic toggle is still planned.
+**Phase 2 notes:** The terminal panel currently runs PowerShell commands in the active project directory; it is not yet a persistent interactive terminal. Compiler diagnostics from supported build tools are listed in the Problems panel; editor-level diagnostic decorations are still planned. Theme customization beyond the basic toggle is still planned.
 
 ## Roadmap
 
 ### Phase 3 — OS Development Toolchain
 
 - [x] Managed NASM installation from the official NASM distribution.
-- [x] Detect configured compiler and linker tools.\n- [ ] Bundle required linkers and build utilities.
-- [x] Detect QEMU emulator availability.\n- [ ] Bundle QEMU emulator in packaged releases.
+- [x] Detect configured compiler and linker tools.
+- [ ] Bundle required linkers and build utilities.
+- [x] Detect QEMU emulator availability.
+- [ ] Bundle QEMU emulator in packaged releases.
 - [x] Create an initial custom build manager.
-- [x] Support NASM flat-binary projects.\n- [x] Support multi-file NASM ELF projects.
+- [x] Support NASM flat-binary projects.
+- [x] Support multi-file NASM ELF projects.
 - [x] Add a freestanding C-kernel build profile using a configured cross-compiler.
 - [x] Support linker scripts and bootloader development through NASM ELF and C-kernel profiles.
-- [x] One-click NASM download and installation.\n- [ ] Managed QEMU and cross-compiler installation.
+- [x] One-click NASM download and installation.
+- [ ] Managed QEMU and cross-compiler installation.
 - [x] Surface build output and failures in the Output/Problems panels.
 - [x] Debug and Release build profiles.
 
-The goal is for users not to need to install the development tools separately.
+NASM can be installed from inside Flux. QEMU and a suitable i686-elf cross-compiler still need a managed installation/package solution before the complete no-separate-install goal is met.
 
 ### Phase 3 implementation notes
 
