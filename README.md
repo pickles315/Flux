@@ -43,7 +43,8 @@ The Electron foundation and editor are in place. Phase 3 adds a managed toolchai
 
 ### Phase 3 — OS Development Toolchain
 
-- [x] Managed NASM installation from the official NASM distribution.\n- [x] Bundle NASM into Windows installer and portable builds.
+- [x] Managed NASM installation from the official NASM distribution.
+- [x] Bundle NASM into Windows installer and portable builds.
 - [x] Detect configured compiler and linker tools.
 - [ ] Bundle required linkers and build utilities.
 - [x] Detect QEMU emulator availability.
@@ -68,7 +69,7 @@ NASM can be installed from inside Flux. QEMU and a suitable i686-elf cross-compi
 - Build types: `nasm-flat`, `nasm-elf`, and `c-kernel`.
 - Multi-file NASM projects can assemble ELF objects and link them with an i686 ELF linker script.
 - Compiler diagnostics are collected for the Problems panel.
-- QEMU and an i686-elf cross-compiler are detected but still need to be installed separately if absent. Flux does not silently run third-party installers.
+- QEMU setup is offered through a user-approved, checksum-verified Windows installer. The publisher labels its Windows builds experimental and reports that the signing certificate is expired; Flux displays this warning and never runs the installer silently. Zig provides the freestanding x86 C/C++ cross-compiler and linker path, so a separate i686-elf GCC installation is optional.
 - See [toolchain/README.md](toolchain/README.md) for configuration examples.
 
 ### Phase 4 — Project Templates
