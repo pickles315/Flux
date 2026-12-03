@@ -42,8 +42,20 @@ $("build-project").onclick=async()=>{
     const result=await window.flux.buildProject(profile);
     $("output-text").textContent=result.log;
     $("problems-panel").replaceChildren();
-    if(!result.success){const item=document.createElement("div");item.className="panel-empty";item.textContent=result.error||"Build failed."; $("problems-panel").append(item);panel("output");status("Build failed")}
-    else{const item=document.createElement("div");item.className="panel-empty";item.textContent="Build succeeded · "+result.output+" · "+result.size+" bytes";$("problems-panel").append(item);status("Build succeeded")}
+    if(result.problems&&result.problems.length){
+      for(const problem of result.problems){
+        const item=document.createElement("button");item.className="search-result";item.type="button";
+        const title=document.createElement("strong"),detail=document.createElement("small");
+        title.textContent=problem.severity.toUpperCase()+" · "+problem.file+":"+problem.line;
+        detail.textContent=problem.message;item.append(title,detail);
+        item.onclick=async()=>{const rel=problem.file.replaceAll("\\\\","/");await openFile(rel);if(editor)editor.revealLineInCenter(problem.line);if(editor)editor.setPosition({lineNumber:problem.line,column:problem.column||1});};
+        $("problems-panel").append(item);
+      }
+    }else{
+      const item=document.createElement("div");item.className="panel-empty";item.textContent=result.success?"No compiler warnings or errors.":"Build failed: "+(result.error||"See Output for details.");$("problems-panel").append(item);
+    }
+    if(!result.success){panel("problems");status("Build failed")}
+    else{panel("output");status("Build succeeded")}
   }catch(e){$("output-text").textContent=e.message;status("Build failed")}
   finally{btn.disabled=false;btn.textContent="BUILD ↗"}
 };
