@@ -20,3 +20,30 @@ $("terminal-run").onclick=async()=>{const cmd=$("terminal-input").value.trim();i
 $("theme").onclick=()=>{theme=theme==="flux-dark"?"flux-light":"flux-dark";document.body.classList.toggle("light-theme",theme==="flux-light");if(editor)monaco.editor.setTheme(theme==="flux-light"?"vs":"flux-dark")};document.querySelectorAll(".command-search").forEach(b=>b.onclick=()=>$("search-input").focus());document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();save()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="p"){e.preventDefault();$("search-input").focus();panel("search")}});
 function init(){const vs="./node_modules/monaco-editor/min/vs";if(!window.require){$("editor-loading").textContent="Monaco failed to load.";return}window.MonacoEnvironment={getWorkerUrl:(_,label)=>{const base=window.location.href.substring(0,window.location.href.lastIndexOf("/")+1)+"node_modules/monaco-editor/min/";const code="self.MonacoEnvironment={baseUrl:'"+base+"'};importScripts('"+base+"vs/base/worker/workerMain.js')";return"data:text/javascript;charset=utf-8,"+encodeURIComponent(code)}};require.config({paths:{vs}});require(["vs/editor/editor.main"],()=>{monaco.editor.defineTheme("flux-dark",{base:"vs-dark",inherit:true,rules:[{token:"keyword",foreground:"62E6ED"},{token:"string",foreground:"A7E6B5"},{token:"comment",foreground:"7885A5",fontStyle:"italic"}],colors:{"editor.background":"#0b1020","editor.foreground":"#e8edff","editorLineNumber.activeForeground":"#62e6ed","editorCursor.foreground":"#62e6ed"}});editor=monaco.editor.create($("monaco-host"),{value:"",language:"plaintext",theme:"flux-dark",automaticLayout:true,minimap:{enabled:false},fontSize:14,fontFamily:"Cascadia Code, Consolas, monospace",tabSize:4,wordWrap:"off"});editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,save);$("editor-loading").classList.add("hidden");if(active)activate(active)},e=>$("editor-loading").textContent="Monaco error: "+e)}
 (async()=>{try{const s=await window.flux.getState();recents=s.recentProjects;recentRender();s.activeProject?workspace(s.activeProject):welcome();init()}catch(e){fail(e);welcome()}})();
+async function showToolchain(){
+  panel("toolchain");
+  const host=$("toolchain-status");host.textContent="Checking installed and bundled tools…";
+  try{
+    const data=await window.flux.getToolchainStatus();
+    host.replaceChildren();
+    for(const t of data.tools){
+      const row=document.createElement("div"),name=document.createElement("strong"),version=document.createElement("span"),badge=document.createElement("b");
+      row.className="tool-row";name.textContent=t.name;version.textContent=t.version;badge.textContent=t.available?"FOUND":"MISSING";badge.className=t.available?"tool-found":"tool-missing";row.append(name,version,badge);host.append(row);
+    }
+    status("Toolchain checked");
+  }catch(e){host.textContent=e.message;status("Toolchain error")}
+}
+$("toolchain-check").onclick=showToolchain;
+$("toolchain-refresh").onclick=showToolchain;
+$("build-project").onclick=async()=>{
+  const btn=$("build-project"),profile=$("build-profile").value;
+  btn.disabled=true;btn.textContent="BUILDING…";panel("output");$("output-text").textContent="Starting "+profile+" build…";status("Building");
+  try{
+    const result=await window.flux.buildProject(profile);
+    $("output-text").textContent=result.log;
+    $("problems-panel").replaceChildren();
+    if(!result.success){const item=document.createElement("div");item.className="panel-empty";item.textContent=result.error||"Build failed."; $("problems-panel").append(item);panel("output");status("Build failed")}
+    else{const item=document.createElement("div");item.className="panel-empty";item.textContent="Build succeeded · "+result.output+" · "+result.size+" bytes";$("problems-panel").append(item);status("Build succeeded")}
+  }catch(e){$("output-text").textContent=e.message;status("Build failed")}
+  finally{btn.disabled=false;btn.textContent="BUILD ↗"}
+};

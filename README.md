@@ -6,9 +6,9 @@ Flux combines a VS Code-inspired workspace with tools that will eventually make 
 
 ## Project status
 
-**Current milestone: Phase 2 — Code Editor**
+**Current milestone: Phase 3 — OS Development Toolchain**
 
-The Electron foundation and the first usable IDE workspace are in place. The OS toolchain (NASM, linkers, and QEMU), project templates, build/run pipeline, export system, extensions, and ChatGPT connector are still planned phases.
+The Electron foundation and the first usable IDE workspace are in place. The editor is in place, and Phase 3 now adds a configurable local toolchain manager and initial build pipeline. Tool binaries are not yet bundled in the repository; Flux searches its toolchain folder first and then the system PATH.
 
 ## What's implemented
 
@@ -43,20 +43,20 @@ The Electron foundation and the first usable IDE workspace are in place. The OS 
 
 ### Phase 3 — OS Development Toolchain
 
-- [ ] Bundle NASM.
-- [ ] Bundle required linkers and build utilities.
-- [ ] Bundle QEMU emulator.
-- [ ] Create a custom build manager.
-- [ ] Support assembly projects.
-- [ ] Support C-based kernels.
+- [ ] Bundle NASM binaries in packaged releases.
+- [x] Detect configured compiler and linker tools.\n- [ ] Bundle required linkers and build utilities.
+- [x] Detect QEMU emulator availability.\n- [ ] Bundle QEMU emulator in packaged releases.
+- [x] Create an initial custom build manager.
+- [x] Support NASM flat-binary projects.
+- [x] Add a freestanding C-kernel build profile using a configured cross-compiler.
 - [ ] Support linker scripts and bootloader development.
-- [ ] Automatic dependency management.
-- [ ] Build error detection.
+- [ ] Automatic dependency management and tool downloads.
+- [x] Surface build output and failures in the Output/Problems panels.
 - [ ] Debug and Release build profiles.
 
 The goal is for users not to need to install the development tools separately.
 
-### Phase 4 — Project Templates
+### Phase 3 implementation notes\n\n- Flux checks `toolchain/bin` first, then the system PATH.\n- The Toolchain panel reports NASM, QEMU, GCC cross-compiler, Clang, and linker availability.\n- The Build toolbar runs a project configured with `flux.project.json`.\n- Supported build types are `nasm-flat` and `c-kernel`.\n- See [toolchain/README.md](toolchain/README.md) for configuration examples.\n- Third-party tool binaries are not committed or automatically downloaded yet, so the no-separate-install goal is not complete. The Windows release workflow still needs a pinned, license-compliant tool download/package step.\n\n### Phase 4 — Project Templates
 
 - [ ] Empty OS project.
 - [ ] Basic NASM OS template.
@@ -175,8 +175,8 @@ The automated release workflow is part of the project and should be preserved as
 - **Monaco Editor** — Code editing.
 - **HTML/CSS** — Interface.
 - **JavaScript** — Application logic.
-- **NASM** — Planned assembly toolchain.
-- **QEMU** — Planned emulation.
+- **NASM** — Assembly toolchain integration (binary bundling planned).
+- **QEMU** — Emulator detection (bundling and run integration planned).
 - **MCP** — Planned ChatGPT integration.
 - **GitHub Actions** — Automated builds and releases.
 - **Inno Setup** — Planned Windows installer.

@@ -1,5 +1,6 @@
 const {app,BrowserWindow,dialog,ipcMain}=require("electron");
 const fs=require("node:fs/promises"),path=require("node:path"),{execFile}=require("node:child_process");
+const toolchain=require("./toolchain");
 let win,root=null;const stateFile=()=>path.join(app.getPath("userData"),"flux-state.json");
 async function readState(){try{const s=JSON.parse(await fs.readFile(stateFile(),"utf8"));return{recentProjects:Array.isArray(s.recentProjects)?s.recentProjects:[],lastProjectPath:s.lastProjectPath||null}}catch{return{recentProjects:[],lastProjectPath:null}}}
 async function writeState(s){await fs.mkdir(path.dirname(stateFile()),{recursive:true});await fs.writeFile(stateFile(),JSON.stringify(s,null,2))}
@@ -21,6 +22,8 @@ ipcMain.handle("flux:create-entry",async(_,rel,type)=>{const p=await safe(rel);i
 ipcMain.handle("flux:delete-entry",async(_,rel)=>{if(!rel)throw Error("Cannot delete project root.");await fs.rm(await safe(rel),{recursive:true,force:false})});
 ipcMain.handle("flux:search-files",async(_,query)=>{const q=String(query||"").toLowerCase().trim(),base=needRoot(),results=[];async function walk(dir,d=0){if(d>12||results.length>=200)return;for(const e of await fs.readdir(dir,{withFileTypes:true})){if([".git","node_modules","dist"].includes(e.name))continue;const p=path.join(dir,e.name);if(e.isDirectory())await walk(p,d+1);else if(e.isFile()&&/\.(asm|s|c|h|cpp|hpp|txt|md|json|ld|inc|cfg|yml|yaml|toml)$/i.test(e.name)){const content=await fs.readFile(p,"utf8").catch(()=>"");content.split(/\r?\n/).forEach((line,i)=>{if(q&&line.toLowerCase().includes(q)&&results.length<200)results.push({path:path.relative(base,p).split(path.sep).join("/"),line:i+1,text:line.trim().slice(0,220)})})}}}await walk(base);return results});
 ipcMain.handle("flux:run-command",async(_,command)=>new Promise(resolve=>execFile("powershell.exe",["-NoLogo","-NoProfile","-NonInteractive","-Command",String(command||"")],{cwd:needRoot(),windowsHide:true,timeout:30000,maxBuffer:1048576},(err,out,stderr)=>resolve([out,stderr,err?.killed?"Command timed out.":""].filter(Boolean).join("\n")||(err?err.message:"Command completed.")))));
+ipcMain.handle("flux:toolchain-status",async()=>toolchain.getToolchainStatus(app));
+ipcMain.handle("flux:build-project",async(_,profile)=>toolchain.buildProject(app,needRoot(),profile==="release"?"release":"debug"));
 }
 function createWindow(){win=new BrowserWindow({width:1440,height:900,minWidth:1000,minHeight:650,backgroundColor:"#090b16",title:"Flux — OS Development Studio",autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.loadFile(path.join(__dirname,"..","index.html"))}
 app.whenReady().then(()=>{app.setAppUserModelId("com.pickles315.flux");handlers();createWindow();app.on("activate",()=>{if(!BrowserWindow.getAllWindows().length)createWindow()})});app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});
