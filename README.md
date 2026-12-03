@@ -75,7 +75,7 @@ NASM and Zig can be installed directly inside Flux. QEMU setup is offered throug
 
 ### Phase 4 — Templates, Build & Run
 
-**Core workflow implemented; Windows runtime validation is still pending.** BIOS Run is supported for the 16-bit and 32-bit BIOS templates. The empty, C-kernel, and 64-bit starter templates can be built where their toolchain is configured, but are not directly bootable through the current Run action.
+**Implementation complete; automated validation and Windows runtime testing are pending.** BIOS Run is supported for the 16-bit and 32-bit BIOS templates. The empty, C-kernel, and 64-bit starter templates can be built where their toolchain is configured, but are not directly bootable through the current Run action.
 
 This phase combines the previous Project Templates and Build & Run milestones into one end-to-end workflow: **create a project → write code → build → run it in QEMU**.
 
@@ -94,7 +94,7 @@ This phase combines the previous Project Templates and Build & Run milestones in
 - [x] Launch supported BIOS boot sectors in QEMU after validating the 512-byte boot signature.
 - [x] Show build logs and compiler diagnostics, with navigation to relevant source lines.
 - [x] Emulator controls: start, stop, pause, resume, and restart (restart serves as reset).
-- [ ] Configurable emulator settings and screenshot support (planned follow-up).
+
 
 ### Phase 5 — Export System
 
@@ -162,6 +162,7 @@ The goal is to use ChatGPT's supported MCP integration and the user's ChatGPT ac
 - [ ] Application settings.
 - [ ] Update checker.
 - [ ] Performance optimization.
+- [ ] Configurable QEMU launch settings and emulator screenshots.
 
 ### Phase 9 — Release & Distribution
 
