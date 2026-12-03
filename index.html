@@ -1,25 +1,12 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101116"><title>Flux — Video Editor</title>
-<link rel="stylesheet" href="styles/main.css">
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flux</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101116;color:#f4f4f7;font:16px system-ui,sans-serif}.card{text-align:center;max-width:560px;padding:48px 32px}h1{font-size:52px;margin:0 0 12px;letter-spacing:-2px}p{color:#a6a7b2;line-height:1.6}
+</style>
 </head>
-<body>
-<header class="top"><div class="logo">FLU<span>X</span></div><span class="status">Browser video editor</span><div class="spacer"></div><button id="dashboardBtn">Projects</button><button id="newTop" class="primary">＋ New project</button></header>
-<section id="dashboard" class="dashboard"><div class="dash-head"><div><h1>Your projects</h1><div class="muted">Pick up where you left off, or start something new.</div></div><button class="primary" id="createProjectBtn">＋ New project</button></div><div id="projectGrid" class="project-grid"></div></section>
-<section id="editor" class="hidden">
-<header class="top"><button id="backBtn">← Projects</button><div class="logo">FLU<span>X</span></div><input id="projectName" class="project-name" value="Untitled Project" aria-label="Project name"><span class="status" id="saveStatus">Saved locally</span><div class="spacer"></div><button id="saveProject">Save</button><button id="exportBtn" class="primary">Export</button></header>
-<main class="workspace">
-<section class="panel media-panel"><div class="panel-head">Media <small id="assetCount">0 items</small></div><div class="media-actions"><button class="primary" id="importBtn">＋ Import</button><input id="fileInput" type="file" accept="video/*,audio/*,.mp3,.ogg,.wav,.m4a" multiple hidden></div><div class="media-grid" id="mediaGrid"></div><div class="empty-inspector" id="mediaHint">Import videos, audio, or images. Files stay in this browser.</div></section>
-<section class="panel source-panel"><div class="panel-head">Source monitor <small id="sourceMeta">Select media to preview</small></div><div class="preview-stage"><div class="preview-frame" id="sourceFrame"><div class="empty-preview">Select an item in the media bin to preview it here.</div></div></div><div class="transport"><button id="sourceAdd" class="primary" disabled>＋ Add to timeline</button><span class="timecode" id="sourceTime">SOURCE</span></div></section>
-<section class="panel preview-panel"><div class="panel-head">Preview <small id="previewRatio">16:9 · 1920 × 1080</small></div><div class="preview-stage"><div class="preview-frame" id="previewFrame"><div class="empty-preview">Import media, then add it to the timeline.</div></div></div><div class="transport"><button id="toStart">|◀</button><button id="playBtn" class="primary">▶ Play</button><button id="stepBtn">▶|</button><div class="timecode" id="timecode">00:00.000</div></div></section>
-<aside class="panel inspector"><div class="panel-head">Properties</div><div id="inspectorBody" class="inspector-body"><div class="empty-inspector">Select a clip to edit it.</div></div></aside>
-<section class="panel timeline-panel"><div class="panel-head">Timeline <small>Drag clips to move · drag either edge to trim</small></div><div class="timeline-toolbar"><button id="addClip">＋ Add selected</button><button id="addVideoTrack">＋ Video track</button><button id="addAudioTrack">＋ Audio track</button><button id="splitClip">Split</button><button id="deleteClip">Delete</button><button id="rippleDelete">Ripple delete</button><button id="undoBtn" title="Undo (Ctrl+Z)">↶</button><button id="redoBtn" title="Redo (Ctrl+Y)">↷</button><button id="zoomOut">−</button><button id="zoomIn">＋</button><span class="spacer"></span><span class="hint" id="durationLabel">00:00</span></div><div class="timeline-scroll" id="timelineScroll"><div class="ruler" id="ruler"></div><div id="tracks"></div><div class="playhead" id="playhead"></div></div></section>
-</main></section>
-<div id="projectModal" class="modal-backdrop hidden"><div class="modal"><h2 id="projectModalTitle">Create a project</h2><div class="form-grid"><label class="field full">Project name<input id="newName" maxlength="70" value="Untitled Project"></label><label class="field full">Aspect ratio<select id="newRatio"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option><option value="4:3">Classic · 4:3</option><option value="21:9">Cinema · 21:9</option><option value="custom">Custom</option></select></label><label class="field">Width<input id="newWidth" type="number" min="144" max="7680" value="1920"></label><label class="field">Height<input id="newHeight" type="number" min="144" max="4320" value="1080"></label><label class="field full">Frame rate<select id="newFps"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select></label></div><div class="modal-actions"><button id="cancelProject">Cancel</button><button class="primary" id="confirmProject">Create project</button></div></div></div>
-<div id="exportModal" class="modal-backdrop hidden"><div class="modal"><h2>Export video</h2><div class="form-grid"><label class="field full">File name<input id="exportName" value="Flux video"></label><label class="field">Format<select id="exportFormat"><option value="webm">WebM</option><option value="mp4">MP4</option></select></label><label class="field">Quality<select id="exportQuality"><option value="low">Low · smaller file</option><option value="medium">Medium</option><option value="high" selected>High</option><option value="ultra">Very high · larger file</option></select></label></div><div id="exportProgressWrap" class="hidden"><div class="export-progress"><div id="exportProgress"></div></div><div id="exportStatus" class="export-note">Preparing export…</div></div><div class="export-note" id="formatNote"></div><div class="modal-actions"><button id="cancelExport">Close</button><button class="primary" id="startExport">Start export</button></div></div></div>
-<script src="scripts/app.js"></script>
-
-</body></html>
+<body><main class="card"><h1>Flux</h1><p>A new project is coming soon.</p></main></body>
+</html>

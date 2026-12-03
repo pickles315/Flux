@@ -1,7 +1,7 @@
 {
-  "name": "flux-video-editor",
+  "name": "flux",
   "version": "1.0.0",
-  "description": "Flux desktop video editor",
+  "description": "Flux desktop application shell",
   "main": "desktop/main.js",
   "author": "pickles315",
   "license": "UNLICENSED",
@@ -24,16 +24,11 @@
     },
     "files": [
       "index.html",
-      "styles/**/*",
-      "scripts/**/*",
       "desktop/**/*",
       "package.json"
     ],
     "win": {
-      "target": [
-        "dir",
-        "portable"
-      ],
+      "target": ["dir", "portable"],
       "artifactName": "Flux-${version}-${target}.${ext}"
     },
     "portable": {
