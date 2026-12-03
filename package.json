@@ -37,7 +37,16 @@
     },
     "portable": {
       "artifactName": "Flux-${version}-Portable.${ext}"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "toolchain",
+        "to": "toolchain",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
   },
   "dependencies": {
     "monaco-editor": "^0.52.2"
