@@ -1,49 +1,47 @@
 # Flux — Operating System Development Studio
 
-**Fluxwave '84 Edition** is a desktop environment being built specifically for creating, testing, and exporting operating systems.
+**Fluxwave '84 Edition** is a desktop development environment for creating, building, testing, and exporting operating systems.
 
-# FLUX
+Flux combines a VS Code-inspired workspace with tools that will eventually make OS development—from bootloaders to kernels—more approachable.
 
-### Operating System Development Studio
+## Project status
 
-A VS Code-inspired development environment specifically designed for creating, building, testing, and exporting operating systems.
+**Current milestone: Phase 2 — Code Editor**
 
----
+The Electron foundation and the first usable IDE workspace are in place. The OS toolchain (NASM, linkers, and QEMU), project templates, build/run pipeline, export system, extensions, and ChatGPT connector are still planned phases.
 
-# PHASE 1 — FOUNDATION
+## What's implemented
 
-Establish the desktop application and its core interface.
+### Phase 1 — Foundation
 
-- [ ] Electron desktop application.
-- [ ] Fluxwave '84 visual identity.
-- [ ] Dark retro-futuristic interface.
-- [ ] VS Code-inspired layout.
-- [ ] Welcome screen.
-- [ ] Open Project button.
-- [ ] Create Project button.
-- [ ] Recent Projects list.
-- [ ] Project management system.
-- [ ] Save and remember workspace state.
+- [x] Electron desktop application.
+- [x] Fluxwave '84 visual identity and dark retro-inspired interface.
+- [x] VS Code-inspired workspace layout.
+- [x] Welcome screen.
+- [x] Open Project and Create Project flows.
+- [x] Recent projects.
+- [x] Project/workspace state persistence.
 
-# PHASE 2 — CODE EDITOR
+### Phase 2 — Code Editor
 
-Build the main development environment.
+- [x] Monaco Editor integration (the editor engine used by VS Code).
+- [x] File Explorer sidebar.
+- [x] Multiple editor tabs and unsaved-change indicators.
+- [x] Syntax highlighting for common languages, including Assembly, C, C++, JSON, Markdown, HTML, CSS, JavaScript, and YAML.
+- [x] Create files and folders.
+- [x] Delete files and folders.
+- [x] Search across project files and jump to matching results.
+- [x] Integrated PowerShell command panel.
+- [x] Problems panel foundation.
+- [x] Output panel.
+- [x] Keyboard shortcuts, including Ctrl+S to save and Ctrl+P to focus project search.
+- [x] Basic dark/light theme toggle.
 
-- [ ] Monaco Editor integration (VS Code's editor engine).
-- [ ] File Explorer sidebar.
-- [ ] Multiple editor tabs.
-- [ ] Syntax highlighting.
-- [ ] File creation and deletion.
-- [ ] Search across project files.
-- [ ] Integrated terminal.
-- [ ] Problems panel.
-- [ ] Output panel.
-- [ ] Keyboard shortcuts.
-- [ ] Customizable themes.
+**Phase 2 notes:** The terminal panel currently runs PowerShell commands in the active project directory; it is not yet a persistent interactive terminal. The Problems panel is a foundation and will receive compiler diagnostics when the build toolchain is implemented. Theme customization beyond the basic toggle is still planned.
 
-# PHASE 3 — OS DEVELOPMENT TOOLCHAIN
+## Roadmap
 
-Make it possible to create actual operating systems.
+### Phase 3 — OS Development Toolchain
 
 - [ ] Bundle NASM.
 - [ ] Bundle required linkers and build utilities.
@@ -51,17 +49,14 @@ Make it possible to create actual operating systems.
 - [ ] Create a custom build manager.
 - [ ] Support assembly projects.
 - [ ] Support C-based kernels.
-- [ ] Support linker scripts.
-- [ ] Support bootloader development.
+- [ ] Support linker scripts and bootloader development.
 - [ ] Automatic dependency management.
 - [ ] Build error detection.
-- [ ] Build profiles (Debug and Release).
+- [ ] Debug and Release build profiles.
 
-Users should not need to install the development tools separately.
+The goal is for users not to need to install the development tools separately.
 
-# PHASE 4 — PROJECT TEMPLATES
-
-Make starting a new operating system easy.
+### Phase 4 — Project Templates
 
 - [ ] Empty OS project.
 - [ ] Basic NASM OS template.
@@ -72,26 +67,17 @@ Make starting a new operating system easy.
 - [ ] Project configuration file.
 - [ ] Template documentation.
 
-# PHASE 5 — BUILD & RUN
+### Phase 5 — Build & Run
 
-Create Flux's defining feature: one-click OS testing.
-
-- [ ] BUILD button.
-- [ ] RUN button.
-- [ ] Automatic source compilation.
-- [ ] Automatic linking.
+- [ ] BUILD and RUN buttons.
+- [ ] Automatic source compilation and linking.
 - [ ] Bootable image generation.
 - [ ] Automatic emulator launching.
-- [ ] Integrated build logs.
-- [ ] Build error navigation.
-- [ ] Emulator restart and stop controls.
-- [ ] Emulator pause and reset controls.
-- [ ] Emulator screenshots.
-- [ ] Configurable emulator settings.
+- [ ] Build logs and error navigation.
+- [ ] Emulator restart, stop, pause, and reset controls.
+- [ ] Emulator screenshots and configurable settings.
 
-# PHASE 6 — EXPORT SYSTEM
-
-Allow users to distribute and use their operating systems outside Flux.
+### Phase 6 — Export System
 
 - [ ] EXPORT button.
 - [ ] Export bootable ISO images.
@@ -99,73 +85,58 @@ Allow users to distribute and use their operating systems outside Flux.
 - [ ] Export binary files (.bin).
 - [ ] Export ELF files (.elf).
 - [ ] Export complete project ZIP files.
-- [ ] Debug exports.
-- [ ] Release exports.
-- [ ] Custom output locations.
-- [ ] Custom output filenames.
+- [ ] Debug and Release exports.
+- [ ] Custom output location and filename.
 - [ ] Export progress indicator.
 - [ ] Export & Test feature.
 
-Only show formats compatible with the selected project.
+Only formats compatible with the selected project should be offered.
 
-# PHASE 7 — FLUX EXTENSIONS
-
-Create a plugin system that allows Flux to grow.
+### Phase 7 — Flux Extensions
 
 - [ ] Extension manager.
-- [ ] Plugin installation.
-- [ ] Plugin removal.
-- [ ] Plugin updating.
-- [ ] Plugin manifest system.
-- [ ] Plugin permissions.
+- [ ] Install, remove, and update extensions.
+- [ ] Extension manifests and permissions.
 - [ ] Extension API.
-- [ ] Custom themes.
-- [ ] Language extensions.
+- [ ] Custom themes and language extensions.
 - [ ] Custom emulator integrations.
-- [ ] Boot Designer extension.
-- [ ] Code Snippets extension.
+- [ ] Boot Designer and Code Snippets extensions.
 - [ ] Future Flux Marketplace.
 
-# PHASE 8 — CHATGPT INTEGRATION
+### Phase 8 — ChatGPT Integration
 
-Create an official Flux connector for ChatGPT.
+Build an official Flux connector for ChatGPT using a custom MCP server, rather than a separate API-powered chatbot.
 
-**Goal:** Allow ChatGPT to interact with Flux projects through a custom MCP server, similar to the GitHub integration.
+Planned tools:
 
-Initial tools:
-
-- [ ] get_projects — List available projects.
-- [ ] get_project_info — Inspect project configuration.
-- [ ] read_file — Read source files.
-- [ ] search_files — Search project contents.
-- [ ] get_build_errors — Retrieve build errors.
-- [ ] create_file — Create new project files.
-- [ ] edit_file — Modify existing files.
-- [ ] build_project — Build an operating system.
-- [ ] get_build_status — Check build progress.
+- [ ] `get_projects` — List available projects.
+- [ ] `get_project_info` — Inspect project configuration.
+- [ ] `read_file` — Read source files.
+- [ ] `search_files` — Search project contents.
+- [ ] `get_build_errors` — Retrieve build errors.
+- [ ] `create_file` — Create project files.
+- [ ] `edit_file` — Modify existing files.
+- [ ] `build_project` — Build an operating system.
+- [ ] `get_build_status` — Check build progress.
 
 Security requirements:
 
 - [ ] Secure authentication.
-- [ ] Explicit approval for file modifications.
-- [ ] Explicit approval before building.
+- [ ] Explicit approval for file modifications and builds.
 - [ ] Restrict access to selected Flux projects.
-- [ ] Never expose unrestricted computer access.
+- [ ] No unrestricted computer access.
 - [ ] Secure connection between ChatGPT and Flux.
 - [ ] Handle situations where the user's PC is offline.
 
-The connector should use ChatGPT's supported MCP integration rather than requiring a separate OpenAI API chatbot.
+The goal is to use ChatGPT's supported MCP integration and the user's ChatGPT account, rather than requiring a separate OpenAI API chatbot. Availability and usage limits will depend on the supported ChatGPT integration.
 
-# PHASE 9 — POLISH & QUALITY OF LIFE
-
-Make Flux feel like a finished development product.
+### Phase 9 — Polish & Quality of Life
 
 - [ ] Welcome animations.
 - [ ] Custom application icon.
 - [ ] Loading screens.
 - [ ] Customizable keyboard shortcuts.
-- [ ] Autosave.
-- [ ] Crash recovery.
+- [ ] Autosave and crash recovery.
 - [ ] Project backups.
 - [ ] Documentation viewer.
 - [ ] First-time setup tutorial.
@@ -173,64 +144,49 @@ Make Flux feel like a finished development product.
 - [ ] Update checker.
 - [ ] Performance optimization.
 
-# PHASE 10 — RELEASE & DISTRIBUTION
+### Phase 10 — Release & Distribution
 
-Prepare Flux for public releases.
-
+- [x] Automatic version numbering workflow.
+- [x] GitHub Actions Windows build/release workflow foundation.
 - [ ] Windows installer.
 - [ ] Portable Windows executable.
-- [ ] Automatic version numbering.
-- [ ] GitHub Actions automated builds.
-- [ ] Automatic GitHub Releases.
+- [ ] Verified automated GitHub Releases.
 - [ ] Release notes.
 - [ ] Version checking.
 - [ ] Installer upgrade support.
 - [ ] Application uninstaller.
 - [ ] Public GitHub repository.
 
----
+The automated release workflow is part of the project and should be preserved as development continues. Build and installer artifacts still need to be tested before they can be considered release-ready.
 
-# CORE DESIGN PRINCIPLES
+## Core design principles
 
-1. Flux should be easy for beginners but powerful enough for experienced OS developers.
-2. Users should not need to install NASM, QEMU, or other bundled development tools separately.
+1. Flux should be approachable for beginners and useful to experienced OS developers.
+2. Users should not need to install bundled development tools such as NASM or QEMU separately.
 3. Building and testing an OS should be as simple as pressing RUN.
-4. Exported operating systems must work independently of Flux.
+4. Exported operating systems should work independently of Flux.
 5. Extensions should be modular and secure.
-6. ChatGPT integration should use the user's ChatGPT account rather than requiring a separate API-powered chatbot.
+6. ChatGPT integration should use a supported ChatGPT connection rather than requiring a separate API-powered chatbot.
 7. The interface should maintain the Fluxwave '84 identity throughout the application.
 
-# TECHNOLOGY STACK
+## Technology stack
 
-- Electron — Desktop application.
-- Monaco Editor — Code editing.
-- HTML/CSS — Interface.
-- JavaScript — Application logic.
-- NASM — Assembly.
-- QEMU — Emulation.
-- MCP — ChatGPT integration.
-- GitHub Actions — Automated builds and releases.
-- Inno Setup — Windows installer.
-
-# CURRENT PROJECT STATUS
-
-- [x] Existing Flux repository.
-- [x] Electron application foundation.
-- [x] Placeholder interface.
-- [x] Automatic version numbering workflow.
-- [x] Automatic Windows EXE build workflow.
-- [x] Automatic GitHub Release workflow.
-- [ ] Actual Flux development environment.
-
-**Current milestone: Phase 1 — Foundation.**
-
-The existing automated release system should be preserved throughout development.
-
+- **Electron** — Desktop application.
+- **Monaco Editor** — Code editing.
+- **HTML/CSS** — Interface.
+- **JavaScript** — Application logic.
+- **NASM** — Planned assembly toolchain.
+- **QEMU** — Planned emulation.
+- **MCP** — Planned ChatGPT integration.
+- **GitHub Actions** — Automated builds and releases.
+- **Inno Setup** — Planned Windows installer.
 
 ## Run locally
 
 1. Install Node.js 22 or newer.
-2. Run npm install.
-3. Run npm start.
+2. Clone or download this repository.
+3. Open a terminal in the project directory.
+4. Run `npm install`.
+5. Run `npm start`.
 
-The existing GitHub Actions workflow remains responsible for automatic versioning, Windows builds, installer creation, and GitHub Releases.
+The GitHub Actions workflow handles automated versioning and Windows build/release tasks. The generated installer and portable executable should be treated as unverified until a successful workflow run and runtime test confirm them.
