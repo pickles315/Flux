@@ -58,6 +58,26 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Bundle NASM for Windows releases
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '3.02'
+          $url = "https://www.nasm.us/pub/nasm/releasebuilds/$version/win64/nasm-$version-win64.zip"
+          $archive = Join-Path $env:RUNNER_TEMP "nasm-$version.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "nasm-$version"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $size = (Get-Item $archive).Length
+          if ($size -lt 100000 -or $size -gt 52428800) { throw "Unexpected NASM archive size: $size bytes" }
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $nasm = Get-ChildItem -Path $extract -Filter nasm.exe -Recurse | Select-Object -First 1
+          if (-not $nasm) { throw 'NASM archive did not contain nasm.exe.' }
+          $target = Join-Path $env:GITHUB_WORKSPACE 'toolchain/bin'
+          New-Item -ItemType Directory -Path $target -Force | Out-Null
+          Copy-Item $nasm.FullName (Join-Path $target 'nasm.exe') -Force
+          & (Join-Path $target 'nasm.exe') -v
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled NASM failed its version check.' }
+
       - name: Build Windows app and portable executable
         run: npm run build:all
 

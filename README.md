@@ -6,7 +6,7 @@ Flux combines a VS Code-inspired workspace with tools that will eventually make 
 
 ## Project status
 
-**Current milestone: Phase 3 — OS Development Toolchain**
+**Current milestone: Phase 3 — OS Development Toolchain (core build pipeline complete; optional tool packaging remains)**
 
 The Electron foundation and editor are in place. Phase 3 adds a managed toolchain folder, one-click NASM installation, tool detection, and build profiles for flat binaries, linked NASM ELF projects, and freestanding C kernels. QEMU and an i686-elf cross-compiler are detected when available; they are not silently installed by Flux.
 
@@ -43,7 +43,7 @@ The Electron foundation and editor are in place. Phase 3 adds a managed toolchai
 
 ### Phase 3 — OS Development Toolchain
 
-- [x] Managed NASM installation from the official NASM distribution.
+- [x] Managed NASM installation from the official NASM distribution.\n- [x] Bundle NASM into Windows installer and portable builds.
 - [x] Detect configured compiler and linker tools.
 - [ ] Bundle required linkers and build utilities.
 - [x] Detect QEMU emulator availability.
@@ -64,7 +64,7 @@ NASM can be installed from inside Flux. QEMU and a suitable i686-elf cross-compi
 
 - Flux stores managed tools in the application's user data folder, without administrator access.
 - **INSTALL NASM** downloads pinned NASM 3.02 from the official NASM distribution and extracts it locally.
-- The Toolchain panel detects NASM, QEMU, GCC cross-compiler, Clang, and linker availability.
+- The Toolchain panel detects NASM, QEMU, GCC cross-compiler, Clang, and linker availability. Windows releases now include NASM 3.02 in the packaged toolchain folder; the in-app installer remains available for portable/manual setups.
 - Build types: `nasm-flat`, `nasm-elf`, and `c-kernel`.
 - Multi-file NASM projects can assemble ELF objects and link them with an i686 ELF linker script.
 - Compiler diagnostics are collected for the Problems panel.
