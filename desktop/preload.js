@@ -1,9 +1,1 @@
-const {contextBridge,ipcRenderer}=require("electron");
-contextBridge.exposeInMainWorld("flux",{
- getState:()=>ipcRenderer.invoke("flux:get-state"),
- openProject:()=>ipcRenderer.invoke("flux:open-project"),
- createProject:name=>ipcRenderer.invoke("flux:create-project",name),
- openRecentProject:p=>ipcRenderer.invoke("flux:open-recent",p),
- removeRecentProject:p=>ipcRenderer.invoke("flux:remove-recent",p),
- closeWorkspace:()=>ipcRenderer.invoke("flux:close-workspace")
-});
+const {contextBridge,ipcRenderer}=require("electron");contextBridge.exposeInMainWorld("flux",{getState:()=>ipcRenderer.invoke("flux:get-state"),openProject:()=>ipcRenderer.invoke("flux:open-project"),createProject:n=>ipcRenderer.invoke("flux:create-project",n),openRecentProject:p=>ipcRenderer.invoke("flux:open-recent",p),removeRecentProject:p=>ipcRenderer.invoke("flux:remove-recent",p),closeWorkspace:()=>ipcRenderer.invoke("flux:close-workspace"),listFiles:()=>ipcRenderer.invoke("flux:list-files"),readFile:p=>ipcRenderer.invoke("flux:read-file",p),saveFile:(p,c)=>ipcRenderer.invoke("flux:save-file",p,c),createEntry:(p,t)=>ipcRenderer.invoke("flux:create-entry",p,t),deleteEntry:p=>ipcRenderer.invoke("flux:delete-entry",p),searchFiles:q=>ipcRenderer.invoke("flux:search-files",q),runCommand:c=>ipcRenderer.invoke("flux:run-command",c)});
