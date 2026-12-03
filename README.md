@@ -75,24 +75,26 @@ NASM and Zig can be installed directly inside Flux. QEMU setup is offered throug
 
 ### Phase 4 — Templates, Build & Run
 
+**Core workflow implemented; Windows runtime validation is still pending.** BIOS Run is supported for the 16-bit and 32-bit BIOS templates. The empty, C-kernel, and 64-bit starter templates can be built where their toolchain is configured, but are not directly bootable through the current Run action.
+
 This phase combines the previous Project Templates and Build & Run milestones into one end-to-end workflow: **create a project → write code → build → run it in QEMU**.
 
-- [ ] New Project wizard with template selection, project name, and save location.
-- [ ] Empty OS project template.
-- [ ] Basic NASM OS / bootloader template.
-- [ ] 16-bit bootloader template.
-- [ ] 32-bit protected-mode OS template.
-- [ ] 64-bit kernel starter template.
-- [ ] Freestanding C-kernel template.
-- [ ] Generate starter source files and project configuration automatically.
-- [ ] Document each included template and its build requirements.
-- [ ] BUILD and RUN actions in the workspace.
-- [ ] Automatically compile and link project sources using the selected build profile.
-- [ ] Generate bootable images where supported by the project template.
-- [ ] Launch the built output in QEMU.
-- [ ] Show build logs and errors, with navigation to relevant source files.
-- [ ] Emulator controls: start, stop, pause, resume, restart, and reset.
-- [ ] Configurable emulator settings and screenshot support.
+- [x] New Project wizard with template selection, project name, and save location.
+- [x] Empty OS project template.
+- [x] Basic NASM OS / bootloader template.
+- [x] 16-bit bootloader template.
+- [x] 32-bit protected-mode OS template.
+- [x] 64-bit kernel starter template.
+- [x] Freestanding C-kernel template.
+- [x] Generate starter source files, README, and project configuration automatically.
+- [x] Include template-specific README notes and build requirements.
+- [x] BUILD and RUN actions in the workspace.
+- [x] Automatically compile and link project sources using the selected build profile.
+- [x] Generate a padded 1.44 MB floppy image for supported BIOS boot sectors.
+- [x] Launch supported BIOS boot sectors in QEMU after validating the 512-byte boot signature.
+- [x] Show build logs and compiler diagnostics, with navigation to relevant source lines.
+- [x] Emulator controls: start, stop, pause, resume, and restart (restart serves as reset).
+- [ ] Configurable emulator settings and screenshot support (planned follow-up).
 
 ### Phase 5 — Export System
 

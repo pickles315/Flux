@@ -81,6 +81,9 @@ jobs:
           & (Join-Path $target 'nasm.exe') -v
           if ($LASTEXITCODE -ne 0) { throw 'Bundled NASM failed its version check.' }
 
+      - name: Validate project templates with NASM
+        run: npm run check:templates
+
       - name: Build Windows app and portable executable
         run: npm run build:all
 

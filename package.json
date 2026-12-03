@@ -10,7 +10,8 @@
     "build:dir": "electron-builder --win dir",
     "build:portable": "electron-builder --win portable",
     "build:all": "electron-builder --win dir portable",
-    "check:node": "node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/renderer.js && node --check desktop/toolchain.js"
+    "check:node": "node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/renderer.js && node --check desktop/toolchain.js",
+    "check:templates": "node scripts/validate-templates.js"
   },
   "devDependencies": {
     "electron": "^35.0.0",

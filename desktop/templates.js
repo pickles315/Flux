@@ -17,6 +17,7 @@ const templates={
     "source": "boot.asm",
     "output": "build/boot.img",
     "format": "bin",
+    "bootable": true,
     "files": {
       "boot.asm": "; Fluxwave '84 — BIOS boot sector\nbits 16\norg 0x7c00\nstart:\n    xor ax, ax\n    mov ds, ax\n    mov es, ax\n    mov ss, ax\n    mov sp, 0x7c00\n    mov si, message\n.print:\n    lodsb\n    test al, al\n    jz .halt\n    mov ah, 0x0e\n    int 0x10\n    jmp .print\n.halt:\n    cli\n    hlt\n    jmp .halt\nmessage db \"Hello from Flux!\", 0\ntimes 510-($-$$) db 0\ndw 0xaa55\n",
       "README.md": "# BIOS bootloader\n\nA 16-bit BIOS boot sector. Build it, then use RUN to boot it in QEMU as a floppy image.\n"
@@ -29,6 +30,7 @@ const templates={
     "source": "boot.asm",
     "output": "build/boot.img",
     "format": "bin",
+    "bootable": true,
     "files": {
       "boot.asm": "; Fluxwave '84 — 16-bit BIOS to 32-bit protected mode\nbits 16\norg 0x7c00\nstart:\n    cli\n    xor ax, ax\n    mov ds, ax\n    lgdt [gdt_descriptor]\n    mov eax, cr0\n    or eax, 1\n    mov cr0, eax\n    jmp 0x08:protected_mode\nbits 32\nprotected_mode:\n    mov ax, 0x10\n    mov ds, ax\n    mov es, ax\n    mov fs, ax\n    mov gs, ax\n    mov ss, ax\n    mov esp, 0x90000\n    mov dword [0xb8000], 0x2f582f46\n.halt:\n    hlt\n    jmp .halt\nalign 8\ngdt_start:\n    dq 0\n    dq 0x00cf9a000000ffff\n    dq 0x00cf92000000ffff\ngdt_end:\ngdt_descriptor:\n    dw gdt_end - gdt_start - 1\n    dd gdt_start\ntimes 510-($-$$) db 0\ndw 0xaa55\n",
       "README.md": "# 32-bit protected mode\n\nThis 512-byte BIOS boot sector switches the CPU into 32-bit protected mode and writes a marker to VGA text memory. Build and boot it in QEMU. This is a learning starter, not a complete OS.\n"
