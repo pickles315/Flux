@@ -47,3 +47,5 @@ $("build-project").onclick=async()=>{
   }catch(e){$("output-text").textContent=e.message;status("Build failed")}
   finally{btn.disabled=false;btn.textContent="BUILD ↗"}
 };
+
+$("install-nasm").onclick=async()=>{const btn=$("install-nasm"),host=$("toolchain-status");btn.disabled=true;btn.textContent="DOWNLOADING…";host.textContent="Downloading NASM 3.02 from the official NASM distribution…";try{const r=await window.flux.installNasm();host.textContent=r.name+" "+r.version+" installed.";await showToolchain()}catch(e){host.textContent="NASM installation failed: "+e.message;status("Install failed")}finally{btn.disabled=false;btn.textContent="INSTALL NASM"}};

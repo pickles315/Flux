@@ -14,3 +14,4 @@
 .tool-found{color:#83e6ae}.tool-missing{color:#ff9db8}
 .toolchain-help{padding:10px 12px;color:#8491ad;font-size:10px;line-height:1.7}
 .toolchain-help code{color:#74dfe8}
+.toolchain-head>span{display:flex;gap:8px}.toolchain-head button:disabled{opacity:.5}

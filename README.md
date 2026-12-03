@@ -8,7 +8,7 @@ Flux combines a VS Code-inspired workspace with tools that will eventually make 
 
 **Current milestone: Phase 3 — OS Development Toolchain**
 
-The Electron foundation and the first usable IDE workspace are in place. The editor is in place, and Phase 3 now adds a configurable local toolchain manager and initial build pipeline. Tool binaries are not yet bundled in the repository; Flux searches its toolchain folder first and then the system PATH.
+The Electron foundation and editor are in place. Phase 3 adds a managed toolchain folder, one-click NASM installation, tool detection, and build profiles for flat binaries, linked NASM ELF projects, and freestanding C kernels. QEMU and an i686-elf cross-compiler are detected when available; they are not silently installed by Flux.
 
 ## What's implemented
 
@@ -43,20 +43,31 @@ The Electron foundation and the first usable IDE workspace are in place. The edi
 
 ### Phase 3 — OS Development Toolchain
 
-- [ ] Bundle NASM binaries in packaged releases.
+- [x] Managed NASM installation from the official NASM distribution.
 - [x] Detect configured compiler and linker tools.\n- [ ] Bundle required linkers and build utilities.
 - [x] Detect QEMU emulator availability.\n- [ ] Bundle QEMU emulator in packaged releases.
 - [x] Create an initial custom build manager.
-- [x] Support NASM flat-binary projects.
+- [x] Support NASM flat-binary projects.\n- [x] Support multi-file NASM ELF projects.
 - [x] Add a freestanding C-kernel build profile using a configured cross-compiler.
-- [ ] Support linker scripts and bootloader development.
-- [ ] Automatic dependency management and tool downloads.
+- [x] Support linker scripts and bootloader development through NASM ELF and C-kernel profiles.
+- [x] One-click NASM download and installation.\n- [ ] Managed QEMU and cross-compiler installation.
 - [x] Surface build output and failures in the Output/Problems panels.
-- [ ] Debug and Release build profiles.
+- [x] Debug and Release build profiles.
 
 The goal is for users not to need to install the development tools separately.
 
-### Phase 3 implementation notes\n\n- Flux checks `toolchain/bin` first, then the system PATH.\n- The Toolchain panel reports NASM, QEMU, GCC cross-compiler, Clang, and linker availability.\n- The Build toolbar runs a project configured with `flux.project.json`.\n- Supported build types are `nasm-flat` and `c-kernel`.\n- See [toolchain/README.md](toolchain/README.md) for configuration examples.\n- Third-party tool binaries are not committed or automatically downloaded yet, so the no-separate-install goal is not complete. The Windows release workflow still needs a pinned, license-compliant tool download/package step.\n\n### Phase 4 — Project Templates
+### Phase 3 implementation notes
+
+- Flux stores managed tools in the application's user data folder, without administrator access.
+- **INSTALL NASM** downloads pinned NASM 3.02 from the official NASM distribution and extracts it locally.
+- The Toolchain panel detects NASM, QEMU, GCC cross-compiler, Clang, and linker availability.
+- Build types: `nasm-flat`, `nasm-elf`, and `c-kernel`.
+- Multi-file NASM projects can assemble ELF objects and link them with an i686 ELF linker script.
+- Compiler diagnostics are collected for the Problems panel.
+- QEMU and an i686-elf cross-compiler are detected but still need to be installed separately if absent. Flux does not silently run third-party installers.
+- See [toolchain/README.md](toolchain/README.md) for configuration examples.
+
+### Phase 4 — Project Templates
 
 - [ ] Empty OS project.
 - [ ] Basic NASM OS template.
