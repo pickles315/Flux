@@ -1,95 +1,13 @@
-const fs=require("node:fs/promises");
-const path=require("node:path");
-const {spawn}=require("node:child_process");
-
-function toolRoot(app){
-  return app.isPackaged ? path.join(process.resourcesPath,"toolchain") : path.join(__dirname,"..","toolchain");
-}
-function candidates(app,name){
-  const ext=process.platform==="win32"?".exe":"";
-  const root=toolRoot(app);
-  return [path.join(root,"bin",name+ext),path.join(root,name+ext)];
-}
-async function resolveTool(app,name){
-  for(const p of candidates(app,name)) if((await fs.stat(p).catch(()=>null))?.isFile()) return p;
-  return name;
-}
-function run(file,args,options={}){
-  return new Promise((resolve,reject)=>{
-    const child=spawn(file,args,{cwd:options.cwd,windowsHide:true,shell:false});
-    let stdout="",stderr="",settled=false;
-    const timer=setTimeout(()=>{child.kill();if(!settled){settled=true;reject(new Error("Tool timed out after "+(options.timeout||120000)/1000+" seconds."))}},options.timeout||120000);
-    child.stdout.on("data",d=>{stdout+=d.toString();if(stdout.length>2e6)stdout=stdout.slice(-2e6)});
-    child.stderr.on("data",d=>{stderr+=d.toString();if(stderr.length>2e6)stderr=stderr.slice(-2e6)});
-    child.on("error",e=>{clearTimeout(timer);if(!settled){settled=true;reject(e)}});
-    child.on("close",code=>{clearTimeout(timer);if(!settled){settled=true;resolve({code,stdout,stderr})}});
-  });
-}
-async function version(app,name,args=["--version"]){
-  const exe=await resolveTool(app,name);
-  try{
-    const r=await run(exe,args,{timeout:15000});
-    const output=(r.stdout+"\n"+r.stderr).trim().split(/\r?\n/).find(Boolean)||"Found";
-    return {name,available:r.code===0||!!output,version:output,executable:exe};
-  }catch(e){return{name,available:false,version:e.code==="ENOENT"?"Not found":e.message,executable:exe}}
-}
-async function getToolchainStatus(app){
-  const [nasm,qemu,gcc,clang,ld]=await Promise.all([
-    version(app,"nasm"),version(app,"qemu-system-i386",["--version"]),
-    version(app,"i686-elf-gcc",["--version"]),version(app,"clang",["--version"]),version(app,"i686-elf-ld",["--version"])
-  ]);
-  return {tools:[nasm,qemu,gcc,clang,ld],toolDirectory:toolRoot(app),platform:process.platform};
-}
-function projectPath(root,relative){
-  const p=path.resolve(root,String(relative||""));
-  if(p!==root&&!p.startsWith(root+path.sep))throw new Error("Build paths must stay inside the active project.");
-  return p;
-}
-async function buildProject(app,root,profile="debug"){
-  if(!root)throw new Error("Open a project first.");
-  const configPath=projectPath(root,"flux.project.json");
-  let config;
-  try{config=JSON.parse(await fs.readFile(configPath,"utf8"))}
-  catch{throw new Error("This project has no valid flux.project.json. Add a build configuration before building.")}
-  const build=config.build||{};
-  const type=build.type||"nasm-flat";
-  const release=profile==="release";
-  const outRel=build.output||(type==="nasm-flat"?"build/boot.bin":"build/kernel.elf");
-  const output=projectPath(root,outRel);
-  await fs.mkdir(path.dirname(output),{recursive:true});
-  const log=[];
-  const execute=async(name,args)=>{
-    const exe=await resolveTool(app,name);
-    log.push("> "+path.basename(exe)+" "+args.join(" "));
-    const r=await run(exe,args,{cwd:root,timeout:build.timeoutMs||120000});
-    if(r.stdout)log.push(r.stdout.trimEnd());
-    if(r.stderr)log.push(r.stderr.trimEnd());
-    if(r.code!==0)throw new Error(log.join("\n")+"\n\nBuild failed with exit code "+r.code+".");
-  };
-  try{
-    if(type==="nasm-flat"){
-      const source=projectPath(root,build.source||"boot.asm");
-      if(!(await fs.stat(source).catch(()=>null))?.isFile())throw new Error("Assembly source not found: "+(build.source||"boot.asm"));
-      const nasm=await resolveTool(app,"nasm");
-      await execute("nasm",["-f",build.format||"bin",...(release?[]:["-g"]),source,"-o",output]);
-    }else if(type==="c-kernel"){
-      const sources=Array.isArray(build.sources)?build.sources:[build.source||"kernel.c"];
-      if(!sources.length)throw new Error("Add at least one C source in flux.project.json.");
-      const compiler=build.compiler||"i686-elf-gcc";
-      const args=["-ffreestanding","-fno-stack-protector","-fno-pic","-m32","-nostdlib"];
-      if(!release)args.push("-g","-O0");else args.push("-O2");
-      if(Array.isArray(build.flags))args.push(...build.flags.map(String));
-      if(build.linkerScript)args.push("-Wl,-T,"+projectPath(root,build.linkerScript));
-      for(const src of sources){const full=projectPath(root,src);if(!(await fs.stat(full).catch(()=>null))?.isFile())throw new Error("C source not found: "+src);args.push(full)}
-      args.push("-o",output);
-      await execute(compiler,args);
-    }else{
-      throw new Error("Unknown build type: "+type+". Supported types: nasm-flat and c-kernel.");
-    }
-    const stat=await fs.stat(output);
-    return {success:true,profile,type,output:outRel,size:stat.size,log:log.join("\n")+"\n\nBuild completed successfully."};
-  }catch(e){
-    return {success:false,profile,type,output:outRel,log:(e.message||String(e)),error:e.message||String(e)};
-  }
-}
-module.exports={getToolchainStatus,buildProject,toolRoot};
+const fs=require("node:fs/promises"),path=require("node:path"),{spawn}=require("node:child_process");
+const NASM_VERSION="3.02",NASM_URL="https://www.nasm.us/pub/nasm/releasebuilds/3.02/win64/nasm-3.02-win64.zip";
+function managedRoot(app){return path.join(app.getPath("userData"),"toolchain")}
+function bundledRoot(app){return app.isPackaged?path.join(process.resourcesPath,"toolchain"):path.join(__dirname,"..","toolchain")}
+async function resolveTool(app,name){const ext=process.platform==="win32"?".exe":"";for(const p of [path.join(managedRoot(app),"bin",name+ext),path.join(bundledRoot(app),"bin",name+ext),path.join(bundledRoot(app),name+ext)])if((await fs.stat(p).catch(()=>null))?.isFile())return p;return name}
+function run(file,args,options={}){return new Promise((resolve,reject)=>{const child=spawn(file,args,{cwd:options.cwd,windowsHide:true,shell:false});let stdout="",stderr="",done=false;const timer=setTimeout(()=>{child.kill();if(!done){done=true;reject(new Error("Tool timed out."))}},options.timeout||120000);child.stdout.on("data",d=>{stdout+=d.toString();if(stdout.length>2e6)stdout=stdout.slice(-2e6)});child.stderr.on("data",d=>{stderr+=d.toString();if(stderr.length>2e6)stderr=stderr.slice(-2e6)});child.on("error",e=>{clearTimeout(timer);if(!done){done=true;reject(e)}});child.on("close",code=>{clearTimeout(timer);if(!done){done=true;resolve({code,stdout,stderr})}})})}
+async function version(app,name){const exe=await resolveTool(app,name);try{const r=await run(exe,["--version"],{timeout:15000});const output=(r.stdout+"\n"+r.stderr).trim().split(/\r?\n/)[0]||"Found";return{name,available:r.code===0||!!output,version:output,executable:exe}}catch(e){return{name,available:false,version:e.code==="ENOENT"?"Not found":e.message,executable:exe}}}
+async function getToolchainStatus(app){return{tools:await Promise.all(["nasm","qemu-system-i386","i686-elf-gcc","clang","i686-elf-ld"].map(n=>version(app,n))),managedDirectory:managedRoot(app),platform:process.platform}}
+async function installNasm(app){if(process.platform!=="win32")throw Error("Automatic NASM installation currently supports Windows only.");const root=managedRoot(app),bin=path.join(root,"bin"),downloads=path.join(root,"downloads"),archive=path.join(downloads,"nasm-"+NASM_VERSION+".zip"),extract=path.join(root,"nasm-"+NASM_VERSION);await fs.mkdir(downloads,{recursive:true});await fs.mkdir(bin,{recursive:true});const response=await fetch(NASM_URL);if(!response.ok)throw Error("NASM download failed: HTTP "+response.status);const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length<100000||bytes.length>50*1024*1024)throw Error("NASM archive size was unexpected; installation cancelled.");await fs.writeFile(archive,bytes);await fs.rm(extract,{recursive:true,force:true});await fs.mkdir(extract,{recursive:true});const tar=path.join(process.env.SystemRoot||"C:\\Windows","System32","tar.exe"),unpack=await run(tar,["-xf",archive,"-C",extract],{timeout:60000});if(unpack.code!==0)throw Error("NASM extraction failed: "+unpack.stderr);async function find(dir){for(const e of await fs.readdir(dir,{withFileTypes:true})){const p=path.join(dir,e.name);if(e.isFile()&&e.name.toLowerCase()==="nasm.exe")return p;if(e.isDirectory()){const x=await find(p);if(x)return x}}return null}const exe=await find(extract);if(!exe)throw Error("NASM archive did not contain nasm.exe.");await fs.copyFile(exe,path.join(bin,"nasm.exe"));await fs.writeFile(path.join(root,"nasm-install.json"),JSON.stringify({name:"NASM",version:NASM_VERSION,source:NASM_URL,installedAt:new Date().toISOString()},null,2));await fs.rm(archive,{force:true});return{success:true,name:"NASM",version:NASM_VERSION,path:path.join(bin,"nasm.exe")}}
+function projectPath(root,rel){const p=path.resolve(root,String(rel||""));if(p!==root&&!p.startsWith(root+path.sep))throw Error("Build paths must stay inside the active project.");return p}
+function parseProblems(text){const out=[];for(const line of String(text||"").split(/\r?\n/)){const m=line.match(/^(.+?):(\d+):(?:(\d+):)?\s*(fatal error|error|warning):\s*(.*)$/i);if(m)out.push({file:m[1],line:+m[2],column:+(m[3]||1),severity:/warning/i.test(m[4])?"warning":"error",message:m[5]})}return out}
+async function buildProject(app,root,profile="debug"){if(!root)throw Error("Open a project first.");let config;try{config=JSON.parse(await fs.readFile(projectPath(root,"flux.project.json"),"utf8"))}catch{throw Error("This project has no valid flux.project.json.")}const b=config.build||{},type=b.type||"nasm-flat",release=profile==="release",outRel=b.output||((type==="c-kernel"||type==="nasm-elf")?"build/kernel.elf":"build/boot.bin"),output=projectPath(root,outRel),log=[],problems=[];await fs.mkdir(path.dirname(output),{recursive:true});const execute=async(name,args)=>{const exe=await resolveTool(app,name);log.push("> "+path.basename(exe)+" "+args.join(" "));const r=await run(exe,args,{cwd:root,timeout:b.timeoutMs||120000}),combined=[r.stdout,r.stderr].filter(Boolean).join("\n");if(combined)log.push(combined.trimEnd());problems.push(...parseProblems(combined));if(r.code!==0)throw Error("Build failed with exit code "+r.code+".")};try{if(type==="nasm-flat"){const src=projectPath(root,b.source||"boot.asm");if(!(await fs.stat(src).catch(()=>null))?.isFile())throw Error("Assembly source not found: "+(b.source||"boot.asm"));const args=["-f",b.format||"bin"];for(const inc of b.includeDirs||[])args.push("-I",projectPath(root,inc)+path.sep);for(const d of b.defines||[])args.push("-D",String(d));args.push(src,"-o",output);await execute("nasm",args)}else if(type==="nasm-elf"){const sources=Array.isArray(b.sources)?b.sources:[b.source||"boot.asm"];if(!sources.length)throw Error("Add at least one NASM source.");const objDir=projectPath(root,b.objectDirectory||"build/obj");await fs.mkdir(objDir,{recursive:true});const objects=[];for(let i=0;i<sources.length;i++){const src=projectPath(root,sources[i]);if(!(await fs.stat(src).catch(()=>null))?.isFile())throw Error("Assembly source not found: "+sources[i]);const obj=path.join(objDir,String(i).padStart(3,"0")+"-"+path.basename(src).replace(/\.[^.]+$/,"")+".o"),args=["-f",b.format||"elf32"];for(const inc of b.includeDirs||[])args.push("-I",projectPath(root,inc)+path.sep);for(const d of b.defines||[])args.push("-D",String(d));args.push(src,"-o",obj);await execute("nasm",args);objects.push(obj)}const args=["-m",b.emulation||"elf_i386"];if(b.linkerScript)args.push("-T",projectPath(root,b.linkerScript));args.push(...objects,"-o",output);await execute(b.linker||"i686-elf-ld",args)}else if(type==="c-kernel"){const sources=Array.isArray(b.sources)?b.sources:[b.source||"kernel.c"];if(!sources.length)throw Error("Add at least one C source.");const args=["-ffreestanding","-fno-stack-protector","-fno-pic","-m32","-nostdlib",...(release?["-O2"]:["-g","-O0"])];if(Array.isArray(b.flags))args.push(...b.flags.map(String));if(b.linkerScript)args.push("-Wl,-T,"+projectPath(root,b.linkerScript));for(const s of sources){const src=projectPath(root,s);if(!(await fs.stat(src).catch(()=>null))?.isFile())throw Error("C source not found: "+s);args.push(src)}args.push("-o",output);await execute(b.compiler||"i686-elf-gcc",args)}else throw Error("Unsupported build type: "+type+". Use nasm-flat, nasm-elf, or c-kernel.");const stat=await fs.stat(output);return{success:true,profile,type,output:outRel,size:stat.size,problems,log:log.join("\n")+"\n\nBuild completed successfully."}}catch(e){return{success:false,profile,type,output:outRel,problems,log:log.join("\n")+"\n"+e.message,error:e.message}}}
+module.exports={getToolchainStatus,buildProject,installNasm};
