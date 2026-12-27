@@ -84,7 +84,7 @@ Returns `imageBase64` and `mimeType`. The Worker does not permanently store uplo
 
 ## Build Android
 
-Requirements: Node.js 22+, Java 17, Android SDK.
+Requirements: Node.js 22+, Java 21, Android SDK.
 
 ```bash
 npm install
