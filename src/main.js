@@ -278,8 +278,23 @@ async function send() {
     const route = state.mode === 'generate' ? '/api/generate' : '/api/edit';
     const response = await fetch(state.endpoint.replace(/\/$/, '') + route, { method: 'POST', body: form });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Editing service returned ' + response.status);
-    if (!data.imageBase64) throw new Error('The editing service did not return an image.');
+    if (!response.ok) {
+      const messages = {
+        OUT_OF_NEURONS: 'Flux has run out of its available AI processing allowance. Please try again when the allowance resets.',
+        GENERATION_DISALLOWED: "This request couldn't be generated because it was blocked by the AI provider's safety system. Try changing your prompt.",
+        REFERENCE_IMAGE_REJECTED: "The reference image couldn't be used. Try another image.",
+        REFERENCE_IMAGE_TOO_LARGE: 'The reference image is too large. Choose a smaller image.',
+        INVALID_IMAGE: 'This image format isn’t supported. Use JPEG, PNG, or WebP.',
+        IMAGE_TOO_LARGE: 'This image is too large to process. Choose a smaller image.',
+        RATE_LIMITED: "You're editing too quickly. Please wait a moment.",
+        MODEL_UNAVAILABLE: 'The image model is temporarily unavailable. Please try again later.',
+        EMPTY_GENERATION: "The model finished processing but didn't return an image. Please try again.",
+        PROMPT_TOO_LONG: 'Your instructions are too long. Shorten your prompt to 1,200 characters or fewer.',
+        PROMPT_REQUIRED: 'Please enter an instruction.'
+      };
+      throw new Error(messages[data.code] || data.error || 'Flux could not complete the request. Please try again.');
+    }
+    if (!data.imageBase64) throw new Error("The model finished processing but didn't return an image.");
     const blob = await fetch('data:' + (data.mimeType || 'image/png') + ';base64,' + data.imageBase64).then(r => r.blob());
     const previewUrl = URL.createObjectURL(blob);
     const modelFile = await prepareModelImage(new File([blob], 'flux-result.png', { type: blob.type || 'image/png' }));
@@ -290,7 +305,10 @@ async function send() {
     state.messages.push({ role: 'assistant', text: 'Edit complete. Your next instruction will build on this result.' });
     await saveHistory(prompt); toast('Edit complete');
   } catch (error) {
-    state.messages.push({ role: 'assistant', text: 'Could not complete the edit: ' + error.message });
+    const message = error instanceof TypeError
+      ? "Flux couldn't connect to its image service. Check your internet connection."
+      : error.message;
+    state.messages.push({ role: 'assistant', text: 'Could not complete the edit: ' + message });
     await saveHistory(prompt);
   } finally {
     state.busy = false; $('sendBtn').textContent = 'Send ↗';
