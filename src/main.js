@@ -45,9 +45,9 @@ async function persistProject(label) {
 async function loadHistory() {
   try {
     const records = await libraryRequest('readonly', store => store.getAll());
-    const previous = new Map(state.history.map(item => [item.sessionId, item.src]));
+    state.history.forEach(item => { if (item.src) URL.revokeObjectURL(item.src); });
     state.history = records.sort((a, b) => b.time - a.time).map(record => ({
-      ...record, src: previous.get(record.sessionId) || URL.createObjectURL(record.imageBlob)
+      ...record, src: URL.createObjectURL(record.imageBlob)
     }));
     renderHistory();
   } catch (error) {
