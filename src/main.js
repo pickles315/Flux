@@ -261,7 +261,7 @@ $('saveBtn').onclick = async () => {
       const bytes = new Uint8Array(await state.photoBlob.arrayBuffer());
       let binary = ''; for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
       const saved = await Filesystem.writeFile({ path: filename, data: btoa(binary), directory: Directory.Cache });
-      await Share.share({ title: 'Save edited photo', text: 'Edited with Flux', url: saved.uri, dialogTitle: 'Save edited photo' });
+      await Share.share({ title: 'Save edited photo', text: 'Edited with Flux', files: [saved.uri], dialogTitle: 'Save edited photo' });
       toast('Choose where to save your edited photo.');
     } catch (error) { toast('Could not open Android sharing: ' + error.message); }
     finally { $('saveBtn').disabled = false; }
