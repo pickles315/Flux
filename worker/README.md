@@ -14,9 +14,10 @@ This backend connects Flux to Cloudflare Workers AI using **FLUX.2 [klein] 4B**.
 You need a Cloudflare account with Workers AI enabled and Node.js/npm available.
 
 1. From this directory's parent, run `npx wrangler login`.
-2. Run `npx wrangler deploy` from the repository root.
-3. Copy the deployed Worker URL (usually `https://flux-image-api.<your-subdomain>.workers.dev`).
-4. In Flux, open Settings and paste that URL as the Editing service URL.
+2. Run `npx wrangler whoami` to confirm Wrangler is connected to the Cloudflare account you intend to use.
+3. Run `npx wrangler deploy` from the repository root.
+4. Open the deployed Worker URL (usually `https://flux-image-api.<your-subdomain>.workers.dev`). A healthy response reports `"status":"online"` and `"aiConfigured":true`.
+5. In Flux, open Settings, paste that URL as the Editing service URL, and press **Test connection**. Flux now checks that the AI binding is actually present, not merely that a Worker responds.
 
 The Worker uses the Cloudflare AI binding; no provider key is placed in the Android app. The Worker URL is public, so the included per-IP burst limiter is only basic abuse protection. Do not treat it as authentication or an exact quota.
 
