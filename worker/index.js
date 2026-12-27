@@ -103,10 +103,19 @@ export default {
           contentType: encoded.headers.get("content-type"),
         },
       });
-      if (!result || typeof result.image !== "string" || !result.image) {
-        return json({ error: "The image service returned an unexpected result. Please try again." }, 502, origin);
+      // Normalize the documented { image: base64 } response and compatible
+      // response wrappers. Never return a successful response without image data.
+      const image = typeof result === "string" ? result :
+        (result && typeof result.image === "string" ? result.image :
+        (result && typeof result.imageBase64 === "string" ? result.imageBase64 : ""));
+      if (!image) {
+        console.error("Flux model returned no image", {
+          resultType: typeof result,
+          resultKeys: result && typeof result === "object" ? Object.keys(result) : [],
+        });
+        return json({ error: "Cloudflare's image model did not return an image. The service may be temporarily unavailable; please try again." }, 502, origin);
       }
-      return json({ imageBase64: result.image, mimeType: "image/png", model: MODEL }, 200, origin);
+      return json({ imageBase64: image, mimeType: "image/png", model: MODEL }, 200, origin);
     } catch (error) {
       console.error("Flux image edit failed", error);
       return json({ error: "The image service is temporarily unavailable or its free daily allowance has been reached. Please try again later." }, 503, origin);
