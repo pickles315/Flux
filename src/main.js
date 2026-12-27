@@ -208,7 +208,7 @@ async function pick(file, isReference = false) {
         state.referenceUrl = null; $('referenceStrip').classList.add('hidden');
       }
       state.referenceForNextPhoto = false;
-      state.photo = modelFile; state.photoBlob = file; state.photoUrl = previewUrl;
+      state.photo = modelFile; state.photoBlob = file; state.photoUrl = previewUrl; state.mode = 'edit';
       state.sessionId = crypto.randomUUID();
       state.messages = [];
       $('promptInput').value = '';
