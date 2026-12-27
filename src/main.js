@@ -139,6 +139,7 @@ async function pick(file, isReference = false) {
       $('emptyCanvas').classList.add('hidden');
       $('saveBtn').disabled = false;
       renderMessages(); show('editorView');
+      await saveHistory('New project');
     }
     updateSend();
     $('toast').classList.remove('show');
@@ -175,11 +176,12 @@ async function send() {
       role: 'assistant',
       text: 'Connect your Flux editing service in Settings before sending. Your photo has not been uploaded.'
     });
-    renderMessages(); $('promptInput').value = ''; updateSend(); return;
+    renderMessages(); $('promptInput').value = ''; updateSend(); await saveHistory(prompt); return;
   }
 
   const previousInstructions = state.messages.filter(m => m.role === 'user').map(m => m.text);
   state.messages.push({ role: 'user', text: prompt });
+  await saveHistory(prompt);
   state.busy = true; updateSend(); renderMessages();
   $('sendBtn').textContent = 'Working…';
 
@@ -205,6 +207,7 @@ async function send() {
     await saveHistory(prompt); toast('Edit complete');
   } catch (error) {
     state.messages.push({ role: 'assistant', text: 'Could not complete the edit: ' + error.message });
+    await saveHistory(prompt);
   } finally {
     state.busy = false; $('sendBtn').textContent = 'Send ↗';
     $('promptInput').value = ''; renderMessages(); updateSend();
@@ -227,7 +230,9 @@ $('promptInput').oninput = updateSend;
 $('sendBtn').onclick = send;
 $('saveBtn').onclick = () => {
   if (!state.photoUrl) return;
-  const a = document.createElement('a'); a.href = state.photoUrl; a.download = 'Flux-edit.png';
+  const a = document.createElement('a'); a.href = state.photoUrl;
+  const extension = state.photoBlob?.type === 'image/jpeg' ? 'jpg' : state.photoBlob?.type === 'image/webp' ? 'webp' : 'png';
+  a.download = 'Flux-edit.' + extension;
   a.click(); toast('Saving image…');
 };
 $('backBtn').onclick = () => show('homeView');
