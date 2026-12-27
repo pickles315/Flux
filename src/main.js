@@ -181,9 +181,9 @@ async function send() {
 
   const previousInstructions = state.messages.filter(m => m.role === 'user').map(m => m.text);
   state.messages.push({ role: 'user', text: prompt });
-  await saveHistory(prompt);
   state.busy = true; updateSend(); renderMessages();
   $('sendBtn').textContent = 'Working…';
+  await saveHistory(prompt);
 
   const form = new FormData();
   form.append('image', state.photo, 'flux-source.jpg');
