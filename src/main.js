@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const state = {
   photo: null, photoBlob: null, photoUrl: null, reference: null, referenceBlob: null, referenceUrl: null,
   history: [], messages: [], endpoint: localStorage.getItem('flux-endpoint') || '',
-  busy: false, sessionId: null
+  busy: false, sessionId: null, referenceForNextPhoto: false
 };
 const views = ['homeView', 'editorView', 'historyView', 'settingsView'];
 
@@ -72,6 +72,7 @@ async function reopenProject(sessionId) {
   state.photo = await prepareModelImage(item.imageBlob);
   state.photoUrl = URL.createObjectURL(item.imageBlob);
   state.referenceBlob = item.referenceBlob || null;
+  state.referenceForNextPhoto = false;
   state.reference = state.referenceBlob ? await prepareModelImage(state.referenceBlob) : null;
   if (state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
   state.referenceUrl = state.referenceBlob ? URL.createObjectURL(state.referenceBlob) : null;
@@ -128,10 +129,18 @@ async function pick(file, isReference = false) {
     if (isReference) {
       if (state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
       state.reference = modelFile; state.referenceBlob = file; state.referenceUrl = previewUrl;
+      state.referenceForNextPhoto = !state.sessionId;
       $('referenceThumb').src = previewUrl;
       $('referenceStrip').classList.remove('hidden');
+      if (state.sessionId) await saveHistory('Reference updated');
     } else {
       if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+      if (state.sessionId && !state.referenceForNextPhoto) {
+        state.reference = null; state.referenceBlob = null;
+        if (state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
+        state.referenceUrl = null; $('referenceStrip').classList.add('hidden');
+      }
+      state.referenceForNextPhoto = false;
       state.photo = modelFile; state.photoBlob = file; state.photoUrl = previewUrl;
       state.sessionId = crypto.randomUUID();
       state.messages = [];
@@ -224,9 +233,10 @@ $('photoPicker').onchange = e => { pick(e.target.files[0]); e.target.value = '';
 $('cameraPicker').onchange = e => { pick(e.target.files[0]); e.target.value = ''; };
 $('referencePicker').onchange = e => { pick(e.target.files[0], true); e.target.value = ''; };
 $('removeReference').onclick = () => {
-  state.reference = null; state.referenceBlob = null;
+  state.reference = null; state.referenceBlob = null; state.referenceForNextPhoto = false;
   if (state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
   state.referenceUrl = null; $('referenceStrip').classList.add('hidden');
+  if (state.sessionId) saveHistory('Reference removed');
 };
 $('promptInput').oninput = updateSend;
 $('sendBtn').onclick = send;
