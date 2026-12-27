@@ -7,73 +7,96 @@ The previous desktop operating-system development studio direction is retired. T
 ## Product principles
 
 - Free for people to use: no paid editing tiers or paywalled creative tools.
-- Conversational editing: follow-up instructions continue from the latest generated image.
-- Reference-guided edits: optionally provide a second image as visual inspiration for an outfit, scene, lighting, or style.
-- Privacy-conscious: images are only sent to an editing service after the user submits an edit.
-- Provider-independent: the app talks to a backend contract so the image model can be replaced without rewriting Android.
+- Conversational editing: follow-up instructions continue from the latest edited image.
+- Reference-guided edits: provide a second image as inspiration for an outfit, scene, lighting, or style.
+- Privacy-conscious: images are sent to the editing service only after the user submits an edit.
+- Provider credentials stay on the backend, never in the APK.
 - Android first; iOS is not in the initial scope.
 
 ## Current implementation status
 
 ### Phase 1 — Android foundation
-- [x] Replace old desktop OS-studio entry screen with Flux photo-editor experience.
-- [x] Responsive mobile-first interface and Flux identity.
-- [x] Photo picker and camera capture input.
+- [x] Mobile-first Flux identity and editor interface.
+- [x] Photo picker and camera capture.
 - [x] Reference-image picker and removable reference preview.
-- [x] Prompt composer and conversational edit UI.
-- [x] Save/export selected image.
+- [x] Prompt composer and follow-up editing conversation.
+- [x] Local image preview and export.
 - [x] Configurable backend URL; no provider secret embedded in app.
 - [x] Capacitor Android project configuration.
 - [x] GitHub Actions debug APK build and artifact upload.
-- [ ] Verify APK build on GitHub Actions and install on physical Android device.
+- [ ] Verify APK build and install on a physical Android device.
 
 ### Phase 2 — Image editing service
-- [ ] Choose and validate model that accepts an existing image and optional reference.
-- [ ] Implement secure backend POST /api/edit endpoint.
-- [ ] Preserve conversation/session context and pass latest result into follow-up edits.
-- [ ] Add request validation, upload size limits, timeouts, and safe errors.
-- [ ] Add transparent fair-use limits to protect shared free allowance.
-- [ ] Test outfit, scene, background, object, and lighting edits.
+- [x] Select an image-editing model with multi-reference support: FLUX.2 Klein 4B.
+- [x] Implement Cloudflare Worker POST /api/edit endpoint.
+- [x] Send base image and optional reference image to model.
+- [x] Continue edits from the latest result and include prior instructions.
+- [x] Validate image MIME types, file sizes, prompt length, and basic request rate.
+- [ ] Deploy Worker to a Cloudflare account and configure the app endpoint.
+- [ ] Test real outfit, scene, background, object, and lighting edits.
+- [ ] Add stronger per-user fair-use accounting and abuse controls.
 - [ ] Add before/after comparison and undo.
 
 ### Phase 3 — Library and templates
-- [ ] Persistent local session history and reopening.
-- [ ] Reference collections and reusable templates.
+- [ ] Persistent local project/session history and reopening.
+- [ ] Reference collections.
+- [ ] Reusable templates.
 - [ ] Delete individual sessions and clear local history.
 
 ### Phase 4 — Quality and release
-- [ ] Android permissions and storage behavior review.
+- [ ] Android-native save/share behavior and permissions review.
 - [ ] Accessibility, low-memory, and large-image testing.
 - [ ] App icon, splash screen, and onboarding.
 - [ ] Signed release APK and versioned GitHub Releases.
 - [ ] Privacy policy and third-party processing disclosure.
 
+## AI model and free allowance
+
+The Worker uses Cloudflare Workers AI with `@cf/black-forest-labs/flux-2-klein-4b`. It supports image editing and up to four input images. Flux resizes uploaded images so the model's reference inputs remain below 512 × 512 pixels.
+
+Cloudflare currently lists a shared 10,000-Neuron daily free allocation for Workers AI. This is an account-wide allowance, not a per-Flux-user allowance; when exhausted, edits can fail until reset. See the [Cloudflare Workers AI pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+
+## Deploy the editing backend
+
+Requirements: a Cloudflare account with Workers AI enabled, Node.js, and npm.
+
+From the repository root:
+
+```bash
+npx wrangler login
+npx wrangler deploy
+```
+
+Copy the deployed Worker URL (usually `https://flux-image-api.<your-subdomain>.workers.dev`) into Flux Settings as the Editing service URL.
+
+The Worker source and details are in [worker/README.md](worker/README.md). The Worker has a basic per-IP burst limiter, but it is not authentication or a strict per-user daily quota. A public launch needs stronger abuse protection and transparent usage limits.
+
 ## Editing API contract
 
-The Android client sends multipart/form-data to POST {BACKEND_URL}/api/edit:
-- image: current source image (latest result on follow-up edits).
-- reference: optional reference image.
-- prompt: latest natural-language instruction.
-- sessionId: stable edit conversation identifier.
-- previousInstructions: earlier user instructions in this session.
+`POST {BACKEND_URL}/api/edit`, multipart form fields:
+- `image`: current source image (latest result on follow-up edits).
+- `reference`: optional reference image.
+- `prompt`: latest natural-language instruction.
+- `sessionId`: edit conversation identifier.
+- `previousInstructions`: earlier user instructions.
 
-Expected JSON response: imageUrl, or imageBase64 with optional mimeType.
+Returns `imageBase64` and `mimeType`. The Worker does not permanently store uploaded photos; it forwards them to Workers AI for inference.
 
-The backend must own provider credentials. Never put model-provider API keys in the APK or browser bundle. The current UI does not pretend to generate an image when no backend is configured.
-
-## Build locally
+## Build Android
 
 Requirements: Node.js 22+, Java 17, Android SDK.
 
-    npm install
-    npm run build
-    npx cap add android
-    npx cap sync android
-    npx cap open android
+```bash
+npm install
+npm run build
+npx cap add android
+npx cap sync android
+npx cap open android
+```
 
-For a debug APK: cd android && ./gradlew assembleDebug
+For a debug APK: `cd android && ./gradlew assembleDebug`.
 
-GitHub Actions builds a debug APK on pushes and pull requests and uploads it as the Flux-Android-debug workflow artifact. Debug artifacts are for testing, not public distribution.
+GitHub Actions uploads a `Flux-Android-debug` artifact for testing. Debug artifacts are not signed public releases.
 
 ## License
 
