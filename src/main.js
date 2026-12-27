@@ -291,8 +291,8 @@ $('testEndpoint').onclick = async () => {
   try {
     const response = await fetch(endpoint + '/', { method: 'GET' });
     const data = await response.json();
-    if (!response.ok || data.status !== 'online') throw new Error(data.error || 'Unexpected response from service.');
-    status.textContent = 'Connected. Model: ' + data.model;
+    if (!response.ok || data.status !== 'online' || data.aiConfigured !== true) throw new Error(data.error || (data.aiConfigured === false ? 'Worker is deployed, but its Workers AI binding is missing. Follow the backend setup instructions.' : 'Unexpected response from service.'));
+    status.textContent = 'Connected · AI ready · Model: ' + data.model;
     status.dataset.state = 'success';
   } catch (error) {
     status.textContent = 'Could not connect: ' + error.message + '. Check the URL and Worker deployment.';
