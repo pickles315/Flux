@@ -129,10 +129,10 @@ async function pick(file, isReference = false) {
     if (isReference) {
       if (state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
       state.reference = modelFile; state.referenceBlob = file; state.referenceUrl = previewUrl;
-      state.referenceForNextPhoto = !state.sessionId;
+      state.referenceForNextPhoto = !state.sessionId || $('editorView').classList.contains('hidden');
       $('referenceThumb').src = previewUrl;
       $('referenceStrip').classList.remove('hidden');
-      if (state.sessionId) await saveHistory('Reference updated');
+      if (state.sessionId && !state.referenceForNextPhoto) await saveHistory('Reference updated');
     } else {
       if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
       if (state.sessionId && !state.referenceForNextPhoto) {
