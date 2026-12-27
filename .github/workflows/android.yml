@@ -1,9 +1,7 @@
 name: Android APK
 on:
   push:
-    branches: [main, mobile-rebuild]
-  pull_request:
-    branches: [main]
+    branches: [mobile-rebuild]
   workflow_dispatch:
 permissions:
   contents: read
