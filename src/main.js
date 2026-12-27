@@ -1,4 +1,6 @@
 import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 
 const $ = id => document.getElementById(id);
 const state = {
@@ -249,12 +251,25 @@ $('removeReference').onclick = () => {
 };
 $('promptInput').oninput = updateSend;
 $('sendBtn').onclick = send;
-$('saveBtn').onclick = () => {
-  if (!state.photoUrl) return;
-  const a = document.createElement('a'); a.href = state.photoUrl;
-  const extension = state.photoBlob?.type === 'image/jpeg' ? 'jpg' : state.photoBlob?.type === 'image/webp' ? 'webp' : 'png';
-  a.download = 'Flux-edit.' + extension;
-  a.click(); toast('Saving image…');
+$('saveBtn').onclick = async () => {
+  if (!state.photoBlob) return;
+  const extension = state.photoBlob.type === 'image/jpeg' ? 'jpg' : state.photoBlob.type === 'image/webp' ? 'webp' : 'png';
+  const filename = 'Flux-edit-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + extension;
+  if (Capacitor.isNativePlatform()) {
+    $('saveBtn').disabled = true;
+    try {
+      const bytes = new Uint8Array(await state.photoBlob.arrayBuffer());
+      let binary = ''; for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      const saved = await Filesystem.writeFile({ path: filename, data: btoa(binary), directory: Directory.Cache });
+      await Share.share({ title: 'Save edited photo', text: 'Edited with Flux', url: saved.uri, dialogTitle: 'Save edited photo' });
+      toast('Choose where to save your edited photo.');
+    } catch (error) { toast('Could not open Android sharing: ' + error.message); }
+    finally { $('saveBtn').disabled = false; }
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(state.photoBlob);
+  a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  toast('Saving image…');
 };
 $('backBtn').onclick = () => show('homeView');
 $('historyBtn').onclick = async () => { await loadHistory(); show('historyView'); };
