@@ -50,7 +50,7 @@ export default {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     if (env.EDIT_LIMITER) {
       const { success } = await env.EDIT_LIMITER.limit({ key: ip });
-      if (!success) return json({ error: "Too many edits in a short time. Please wait a minute and try again." }, 429, origin);
+      if (!success) return json({ code: "RATE_LIMITED", error: "You're editing too quickly. Please wait a moment.", retryable: true }, 429, origin);
     }
 
     let incoming;
@@ -66,13 +66,13 @@ export default {
     const prompt = String(incoming.get("prompt") || "").trim();
     const previous = String(incoming.get("previousInstructions") || "[]");
     if (!isGenerate && !validImage(image)) {
-      return json({ error: "The main image must be a JPEG, PNG, or WebP under 4 MB. Flux prepares images to fit the model's input size." }, 400, origin);
+      return json({ code: image instanceof File && image.size > MAX_IMAGE_BYTES ? "IMAGE_TOO_LARGE" : "INVALID_IMAGE", error: image instanceof File && image.size > MAX_IMAGE_BYTES ? "This image is too large to process. Choose a smaller image." : "This image format isn't supported. Use JPEG, PNG, or WebP." }, 400, origin);
     }
     if (reference && !validImage(reference)) {
-      return json({ error: "The reference image must be a JPEG, PNG, or WebP under 4 MB." }, 400, origin);
+      return json({ code: reference instanceof File && reference.size > MAX_IMAGE_BYTES ? "REFERENCE_IMAGE_TOO_LARGE" : "REFERENCE_IMAGE_REJECTED", error: reference instanceof File && reference.size > MAX_IMAGE_BYTES ? "The reference image is too large. Choose a smaller image." : "The reference image couldn't be used. Try another JPEG, PNG, or WebP image." }, 400, origin);
     }
     if (!prompt || prompt.length > 1200) {
-      return json({ error: "Please enter an edit instruction (up to 1,200 characters)." }, 400, origin);
+      return json({ code: prompt.length > 1200 ? "PROMPT_TOO_LONG" : "PROMPT_REQUIRED", error: prompt.length > 1200 ? "Your instructions are too long. Shorten your prompt to 1,200 characters or fewer." : "Please enter an instruction." }, 400, origin);
     }
 
     let prior = [];
@@ -115,12 +115,27 @@ export default {
           resultType: typeof result,
           resultKeys: result && typeof result === "object" ? Object.keys(result) : [],
         });
-        return json({ error: "Cloudflare's image model did not return an image. The service may be temporarily unavailable; please try again." }, 502, origin);
+        return json({ code: "EMPTY_GENERATION", error: "The model finished processing but didn't return an image. Please try again." }, 502, origin);
       }
       return json({ imageBase64: image, mimeType: "image/png", model: MODEL }, 200, origin);
     } catch (error) {
       console.error("Flux image edit failed", error);
-      return json({ error: "The image service is temporarily unavailable or its free daily allowance has been reached. Please try again later." }, 503, origin);
+      const detail = String(error?.message || error || "").toLowerCase();
+      const providerCode = String(error?.code || "").toLowerCase();
+      const status = Number(error?.status || error?.statusCode || 0);
+      if (/neuron|daily.*(limit|allowance)|quota|exceeded.*(limit|allowance)/i.test(detail + " " + providerCode)) {
+        return json({ code: "OUT_OF_NEURONS", error: "Flux has run out of its available AI processing allowance. Please try again when the allowance resets." }, 503, origin);
+      }
+      if (/safety|moderation|content.policy|disallowed|blocked.prompt|unsafe.prompt/i.test(detail + " " + providerCode)) {
+        return json({ code: "GENERATION_DISALLOWED", error: "This request couldn't be generated because it was blocked by the AI provider's safety system. Try changing your prompt." }, 400, origin);
+      }
+      if (reference && /reference|input_image_1|image.*(invalid|unsupported|reject)/i.test(detail)) {
+        return json({ code: "REFERENCE_IMAGE_REJECTED", error: "The reference image couldn't be used. Try another image." }, 400, origin);
+      }
+      if (status === 429) {
+        return json({ code: "RATE_LIMITED", error: "You're editing too quickly. Please wait a moment.", retryable: true }, 429, origin);
+      }
+      return json({ code: "MODEL_UNAVAILABLE", error: "The image model is temporarily unavailable. Please try again later." }, 503, origin);
     }
   },
 };
