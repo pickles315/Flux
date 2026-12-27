@@ -1,56 +1,24 @@
 {
   "name": "flux",
-  "version": "1.0.0",
-  "description": "Fluxwave '84 Operating System Development Studio",
-  "main": "desktop/main.js",
-  "author": "pickles315",
-  "license": "UNLICENSED",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Flux — free, conversational AI photo editing for Android",
+  "type": "module",
   "scripts": {
-    "start": "electron .",
-    "build:dir": "electron-builder --win dir",
-    "build:portable": "electron-builder --win portable",
-    "build:all": "electron-builder --win dir portable",
-    "check:node": "node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/renderer.js && node --check desktop/toolchain.js",
-    "check:templates": "node scripts/validate-templates.js"
-  },
-  "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^26.0.0"
-  },
-  "build": {
-    "appId": "com.pickles315.flux",
-    "productName": "Flux",
-    "asar": true,
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "index.html",
-      "desktop/**/*",
-      "node_modules/monaco-editor/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": [
-        "dir",
-        "portable"
-      ],
-      "artifactName": "Flux-${version}-${target}.${ext}"
-    },
-    "portable": {
-      "artifactName": "Flux-${version}-Portable.${ext}"
-    },
-    "extraResources": [
-      {
-        "from": "toolchain",
-        "to": "toolchain",
-        "filter": [
-          "**/*"
-        ]
-      }
-    ]
+    "start": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android"
   },
   "dependencies": {
-    "monaco-editor": "^0.52.2"
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/camera": "^7.0.2",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/filesystem": "^7.1.4",
+    "@capacitor/share": "^7.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "vite": "^6.4.1"
   }
 }

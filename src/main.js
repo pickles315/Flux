@@ -1,0 +1,312 @@
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+
+const $ = id => document.getElementById(id);
+const state = {
+  photo: null, photoBlob: null, photoUrl: null, reference: null, referenceBlob: null, referenceUrl: null,
+  history: [], messages: [], endpoint: localStorage.getItem('flux-endpoint') || '',
+  busy: false, sessionId: null, referenceForNextPhoto: false
+};
+const views = ['homeView', 'editorView', 'historyView', 'settingsView'];
+
+const DB_NAME = 'flux-local-library';
+const DB_VERSION = 1;
+function openLibrary() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'sessionId' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function libraryRequest(mode, action) {
+  const db = await openLibrary();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('projects', mode);
+    const request = action(tx.objectStore('projects'));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => db.close();
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+async function persistProject(label) {
+  if (!state.photoBlob || !state.sessionId) return;
+  const record = {
+    sessionId: state.sessionId, imageBlob: state.photoBlob,
+    referenceBlob: state.referenceBlob, messages: state.messages.slice(-40),
+    label: label.slice(0, 100) || 'Photo edit', time: Date.now()
+  };
+  await libraryRequest('readwrite', store => store.put(record));
+  await loadHistory();
+}
+async function loadHistory() {
+  try {
+    const records = await libraryRequest('readonly', store => store.getAll());
+    state.history.forEach(item => { if (item.src) URL.revokeObjectURL(item.src); });
+    state.history = records.sort((a, b) => b.time - a.time).map(record => ({
+      ...record, src: URL.createObjectURL(record.imageBlob)
+    }));
+    renderHistory();
+  } catch (error) {
+    console.warn('Flux local library unavailable', error);
+    toast('Could not open local edit history on this device.');
+  }
+}
+async function clearLibrary() {
+  if (!window.confirm('Delete every saved Flux project from this device? This cannot be undone.')) return;
+  await libraryRequest('readwrite', store => store.clear());
+  state.history.forEach(item => { if (item.src) URL.revokeObjectURL(item.src); });
+  state.history = [];
+  state.sessionId = null;
+  renderHistory();
+  toast('All local projects deleted');
+}
+async function deleteProject(sessionId) {
+  const item = state.history.find(entry => entry.sessionId === sessionId);
+  await libraryRequest('readwrite', store => store.delete(sessionId));
+  if (item?.src) URL.revokeObjectURL(item.src);
+  state.history = state.history.filter(entry => entry.sessionId !== sessionId);
+  renderHistory();
+  toast('Project deleted from this device');
+}
+async function reopenProject(sessionId) {
+  const item = state.history.find(entry => entry.sessionId === sessionId);
+  if (!item) return;
+  if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+  state.sessionId = item.sessionId;
+  state.photoBlob = item.imageBlob;
+  state.photo = await prepareModelImage(item.imageBlob);
+  state.photoUrl = URL.createObjectURL(item.imageBlob);
+  state.referenceBlob = item.referenceBlob || null;
+  state.referenceForNextPhoto = false;
+  state.reference = state.referenceBlob ? await prepareModelImage(state.referenceBlob) : null;
+  if (state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
+  state.referenceUrl = state.referenceBlob ? URL.createObjectURL(state.referenceBlob) : null;
+  state.messages = item.messages || [];
+  $('promptInput').value = '';
+  $('mainImage').src = state.photoUrl;
+  $('mainImage').classList.remove('hidden');
+  $('emptyCanvas').classList.add('hidden');
+  $('saveBtn').disabled = false;
+  if (state.referenceUrl) {
+    $('referenceThumb').src = state.referenceUrl;
+    $('referenceStrip').classList.remove('hidden');
+  } else $('referenceStrip').classList.add('hidden');
+  renderMessages(); updateSend(); show('editorView');
+}
+
+function show(id) {
+  views.forEach(v => $(v).classList.toggle('hidden', v !== id));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === id));
+}
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// FLUX.2 Klein's reference-image inputs must be smaller than 512 × 512.
+// Keep the full-resolution preview locally, and send a resized JPEG to the model.
+async function prepareModelImage(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 511 / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  const blob = await new Promise((resolve, reject) =>
+    canvas.toBlob(result => result ? resolve(result) : reject(new Error('Could not prepare this image.')), 'image/jpeg', 0.88)
+  );
+  return new File([blob], 'flux-input.jpg', { type: 'image/jpeg' });
+}
+
+async function pick(file, isReference = false) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { toast('Please choose an image file.'); return; }
+  toast('Preparing image…');
+  try {
+    const modelFile = await prepareModelImage(file);
+    const previewUrl = URL.createObjectURL(file);
+    if (isReference) {
+      if (state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
+      state.reference = modelFile; state.referenceBlob = file; state.referenceUrl = previewUrl;
+      state.referenceForNextPhoto = !state.sessionId || $('editorView').classList.contains('hidden');
+      $('referenceThumb').src = previewUrl;
+      $('referenceStrip').classList.remove('hidden');
+      if (state.sessionId && !state.referenceForNextPhoto) await saveHistory('Reference updated');
+    } else {
+      if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+      if (state.sessionId && !state.referenceForNextPhoto) {
+        state.reference = null; state.referenceBlob = null;
+        if (state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
+        state.referenceUrl = null; $('referenceStrip').classList.add('hidden');
+      }
+      state.referenceForNextPhoto = false;
+      state.photo = modelFile; state.photoBlob = file; state.photoUrl = previewUrl;
+      state.sessionId = crypto.randomUUID();
+      state.messages = [];
+      $('promptInput').value = '';
+      $('mainImage').src = previewUrl;
+      $('mainImage').classList.remove('hidden');
+      $('emptyCanvas').classList.add('hidden');
+      $('saveBtn').disabled = false;
+      renderMessages(); show('editorView');
+      await saveHistory('New project');
+    }
+    updateSend();
+    $('toast').classList.remove('show');
+  } catch (error) {
+    toast(error.message || 'This image could not be opened. Try a JPEG or PNG.');
+  }
+}
+
+function updateSend() {
+  $('sendBtn').disabled = !state.photo || !$('promptInput').value.trim() || state.busy;
+}
+function renderMessages() {
+  $('conversation').innerHTML = state.messages.map(m =>
+    '<div class="message ' + (m.role === 'user' ? 'user' : '') + '"><span class="tag">' +
+    (m.role === 'user' ? 'YOU' : 'FLUX') + '</span>' + escapeHtml(m.text) + '</div>'
+  ).join('');
+}
+function renderHistory() {
+  $('historyList').innerHTML = state.history.map(x =>
+    '<div class="history-item"><button class="history-open" data-open="' + x.sessionId + '" aria-label="Reopen ' + escapeHtml(x.label) + '"><img src="' + x.src + '" alt=""><span><b>' +
+    escapeHtml(x.label) + '</b><small>' + new Date(x.time).toLocaleString() + '</small></span></button><button class="history-delete" data-delete="' + x.sessionId + '" aria-label="Delete project">×</button></div>'
+  ).join('');
+  $('historyEmpty').classList.toggle('hidden', state.history.length > 0);
+}
+async function saveHistory(label) {
+  try { await persistProject(label); }
+  catch (error) { console.warn('Could not save Flux project', error); toast('Edit complete, but local history could not be saved.'); }
+}
+async function send() {
+  const prompt = $('promptInput').value.trim();
+  if (!prompt || !state.photo || state.busy) return;
+  if (!state.endpoint) {
+    state.messages.push({ role: 'user', text: prompt }, {
+      role: 'assistant',
+      text: 'Connect your Flux editing service in Settings before sending. Your photo has not been uploaded.'
+    });
+    renderMessages(); $('promptInput').value = ''; updateSend(); await saveHistory(prompt); return;
+  }
+
+  const previousInstructions = state.messages.filter(m => m.role === 'user').map(m => m.text);
+  state.messages.push({ role: 'user', text: prompt });
+  state.busy = true; updateSend(); renderMessages();
+  $('sendBtn').textContent = 'Working…';
+  await saveHistory(prompt);
+
+  const form = new FormData();
+  form.append('image', state.photo, 'flux-source.jpg');
+  if (state.reference) form.append('reference', state.reference, 'flux-reference.jpg');
+  form.append('prompt', prompt);
+  form.append('sessionId', state.sessionId || (state.sessionId = crypto.randomUUID()));
+  form.append('previousInstructions', JSON.stringify(previousInstructions));
+
+  try {
+    const response = await fetch(state.endpoint.replace(/\/$/, '') + '/api/edit', { method: 'POST', body: form });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Editing service returned ' + response.status);
+    if (!data.imageBase64) throw new Error('The editing service did not return an image.');
+    const blob = await fetch('data:' + (data.mimeType || 'image/png') + ';base64,' + data.imageBase64).then(r => r.blob());
+    const previewUrl = URL.createObjectURL(blob);
+    const modelFile = await prepareModelImage(new File([blob], 'flux-result.png', { type: blob.type || 'image/png' }));
+    if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+    state.photo = modelFile; state.photoBlob = blob; state.photoUrl = previewUrl;
+    $('mainImage').src = previewUrl;
+    state.messages.push({ role: 'assistant', text: 'Edit complete. Your next instruction will build on this result.' });
+    await saveHistory(prompt); toast('Edit complete');
+  } catch (error) {
+    state.messages.push({ role: 'assistant', text: 'Could not complete the edit: ' + error.message });
+    await saveHistory(prompt);
+  } finally {
+    state.busy = false; $('sendBtn').textContent = 'Send ↗';
+    $('promptInput').value = ''; renderMessages(); updateSend();
+  }
+}
+
+$('choosePhoto').onclick = () => $('photoPicker').click();
+$('cameraBtn').onclick = () => $('cameraPicker').click();
+$('referenceBtn').onclick = () => $('referencePicker').click();
+$('addReferenceInline').onclick = () => $('referencePicker').click();
+$('photoPicker').onchange = e => { pick(e.target.files[0]); e.target.value = ''; };
+$('cameraPicker').onchange = e => { pick(e.target.files[0]); e.target.value = ''; };
+$('referencePicker').onchange = e => { pick(e.target.files[0], true); e.target.value = ''; };
+$('removeReference').onclick = () => {
+  state.reference = null; state.referenceBlob = null; state.referenceForNextPhoto = false;
+  if (state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
+  state.referenceUrl = null; $('referenceStrip').classList.add('hidden');
+  if (state.sessionId) saveHistory('Reference removed');
+};
+$('promptInput').oninput = updateSend;
+$('sendBtn').onclick = send;
+$('saveBtn').onclick = async () => {
+  if (!state.photoBlob) return;
+  const extension = state.photoBlob.type === 'image/jpeg' ? 'jpg' : state.photoBlob.type === 'image/webp' ? 'webp' : 'png';
+  const filename = 'Flux-edit-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + extension;
+  if (Capacitor.isNativePlatform()) {
+    $('saveBtn').disabled = true;
+    try {
+      const bytes = new Uint8Array(await state.photoBlob.arrayBuffer());
+      let binary = ''; for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      const saved = await Filesystem.writeFile({ path: filename, data: btoa(binary), directory: Directory.Cache });
+      await Share.share({ title: 'Save edited photo', text: 'Edited with Flux', files: [saved.uri], dialogTitle: 'Save edited photo' });
+      toast('Choose where to save your edited photo.');
+    } catch (error) { toast('Could not open Android sharing: ' + error.message); }
+    finally { $('saveBtn').disabled = false; }
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(state.photoBlob);
+  a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  toast('Saving image…');
+};
+$('backBtn').onclick = () => show('homeView');
+$('historyBtn').onclick = async () => { await loadHistory(); show('historyView'); };
+$('historyList').onclick = async event => {
+  const openButton = event.target.closest('[data-open]');
+  const deleteButton = event.target.closest('[data-delete]');
+  try {
+    if (openButton) await reopenProject(openButton.dataset.open);
+    if (deleteButton) await deleteProject(deleteButton.dataset.delete);
+  } catch (error) { toast('Could not open that project: ' + error.message); }
+};
+$('settingsBtn').onclick = () => { $('endpointInput').value = state.endpoint; show('settingsView'); };
+$('testEndpoint').onclick = async () => {
+  const endpoint = $('endpointInput').value.trim().replace(/\/$/, '');
+  const status = $('endpointStatus');
+  if (!endpoint) { status.textContent = 'Enter your Worker URL first.'; status.dataset.state = 'error'; return; }
+  status.textContent = 'Checking your editing service…'; status.dataset.state = 'loading';
+  $('testEndpoint').disabled = true;
+  try {
+    const response = await fetch(endpoint + '/', { method: 'GET' });
+    const data = await response.json();
+    if (!response.ok || data.status !== 'online' || data.aiConfigured !== true) throw new Error(data.error || (data.aiConfigured === false ? 'Worker is deployed, but its Workers AI binding is missing. Follow the backend setup instructions.' : 'Unexpected response from service.'));
+    status.textContent = 'Connected · AI ready · Model: ' + data.model;
+    status.dataset.state = 'success';
+  } catch (error) {
+    status.textContent = 'Could not connect: ' + error.message + '. Check the URL and Worker deployment.';
+    status.dataset.state = 'error';
+  } finally {
+    $('testEndpoint').disabled = false;
+  }
+};
+$('clearLibrary').onclick = async () => { try { await clearLibrary(); } catch (error) { toast('Could not clear local projects: ' + error.message); } };
+$('saveSettings').onclick = () => {
+  state.endpoint = $('endpointInput').value.trim().replace(/\/$/, '');
+  localStorage.setItem('flux-endpoint', state.endpoint); toast('Settings saved');
+};
+document.querySelectorAll('[data-home]').forEach(b => b.onclick = () => show('homeView'));
+document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => show(b.dataset.nav));
+if (Capacitor.isNativePlatform()) document.body.classList.add('native-app');
+show('homeView'); loadHistory();
