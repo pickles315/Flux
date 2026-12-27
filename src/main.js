@@ -139,7 +139,11 @@ async function useTemplate(id) {
   state.referenceUrl=URL.createObjectURL(t.imageBlob);
   $('referenceThumb').src=state.referenceUrl; $('referenceStrip').classList.remove('hidden');
   state.referenceForNextPhoto=!state.sessionId || $('editorView').classList.contains('hidden');
-  show('editorView'); updateSend(); toast('Template added as visual reference');
+  if (!state.photo && state.mode !== 'generate') {
+    show('homeView'); toast('Template ready — choose a photo or start a new image.');
+  } else {
+    show('editorView'); updateSend(); toast('Template added as visual reference');
+  }
 }
 async function deleteTemplate(id) {
   const t=state.templates.find(x=>x.id===id); if(!t) return;
