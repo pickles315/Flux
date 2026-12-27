@@ -156,6 +156,25 @@ $('saveBtn').onclick = () => {
 $('backBtn').onclick = () => show('homeView');
 $('historyBtn').onclick = () => { renderHistory(); show('historyView'); };
 $('settingsBtn').onclick = () => { $('endpointInput').value = state.endpoint; show('settingsView'); };
+$('testEndpoint').onclick = async () => {
+  const endpoint = $('endpointInput').value.trim().replace(/\/$/, '');
+  const status = $('endpointStatus');
+  if (!endpoint) { status.textContent = 'Enter your Worker URL first.'; status.dataset.state = 'error'; return; }
+  status.textContent = 'Checking your editing service…'; status.dataset.state = 'loading';
+  $('testEndpoint').disabled = true;
+  try {
+    const response = await fetch(endpoint + '/', { method: 'GET' });
+    const data = await response.json();
+    if (!response.ok || data.status !== 'online') throw new Error(data.error || 'Unexpected response from service.');
+    status.textContent = 'Connected. Model: ' + data.model;
+    status.dataset.state = 'success';
+  } catch (error) {
+    status.textContent = 'Could not connect: ' + error.message + '. Check the URL and Worker deployment.';
+    status.dataset.state = 'error';
+  } finally {
+    $('testEndpoint').disabled = false;
+  }
+};
 $('saveSettings').onclick = () => {
   state.endpoint = $('endpointInput').value.trim().replace(/\/$/, '');
   localStorage.setItem('flux-endpoint', state.endpoint); toast('Settings saved');
