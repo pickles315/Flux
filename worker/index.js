@@ -40,7 +40,7 @@ export default {
 
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ name: "Flux Image API", status: "online", model: MODEL }, 200, origin);
+      return json({ name: "Flux Image API", status: env.AI ? "online" : "misconfigured", aiConfigured: Boolean(env.AI), rateLimitConfigured: Boolean(env.EDIT_LIMITER), model: MODEL }, env.AI ? 200 : 503, origin);
     }
     if (request.method !== "POST" || url.pathname !== "/api/edit") {
       return json({ error: "Not found" }, 404, origin);
