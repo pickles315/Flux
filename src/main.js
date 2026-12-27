@@ -76,6 +76,7 @@ async function reopenProject(sessionId) {
   if (state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
   state.referenceUrl = state.referenceBlob ? URL.createObjectURL(state.referenceBlob) : null;
   state.messages = item.messages || [];
+  $('promptInput').value = '';
   $('mainImage').src = state.photoUrl;
   $('mainImage').classList.remove('hidden');
   $('emptyCanvas').classList.add('hidden');
@@ -134,6 +135,7 @@ async function pick(file, isReference = false) {
       state.photo = modelFile; state.photoBlob = file; state.photoUrl = previewUrl;
       state.sessionId = crypto.randomUUID();
       state.messages = [];
+      $('promptInput').value = '';
       $('mainImage').src = previewUrl;
       $('mainImage').classList.remove('hidden');
       $('emptyCanvas').classList.add('hidden');
