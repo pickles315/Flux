@@ -1,0 +1,15 @@
+name = "flux-image-api"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+# Basic abuse protection. This is a per-IP burst limit, not a daily user quota.
+# Cloudflare's Workers AI account-wide free allowance remains the overall daily cap.
+[[ratelimits]]
+name = "EDIT_LIMITER"
+namespace_id = "725315"
+[ratelimits.simple]
+limit = 3
+period = 60
