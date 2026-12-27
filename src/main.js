@@ -181,9 +181,9 @@ async function prepareModelImage(file) {
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
   const blob = await new Promise((resolve, reject) =>
-    canvas.toBlob(result => result ? resolve(result) : reject(new Error('Could not prepare this image.')), 'image/jpeg', 0.88)
+    canvas.toBlob(result => result ? resolve(result) : reject(new Error('Could not prepare this image.')), 'image/png')
   );
-  return new File([blob], 'flux-input.jpg', { type: 'image/jpeg' });
+  return new File([blob], 'flux-input.png', { type: 'image/png' });
 }
 
 async function pick(file, isReference = false) {
