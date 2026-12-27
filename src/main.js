@@ -55,6 +55,15 @@ async function loadHistory() {
     toast('Could not open local edit history on this device.');
   }
 }
+async function clearLibrary() {
+  if (!window.confirm('Delete every saved Flux project from this device? This cannot be undone.')) return;
+  await libraryRequest('readwrite', store => store.clear());
+  state.history.forEach(item => { if (item.src) URL.revokeObjectURL(item.src); });
+  state.history = [];
+  state.sessionId = null;
+  renderHistory();
+  toast('All local projects deleted');
+}
 async function deleteProject(sessionId) {
   const item = state.history.find(entry => entry.sessionId === sessionId);
   await libraryRequest('readwrite', store => store.delete(sessionId));
@@ -277,7 +286,7 @@ $('testEndpoint').onclick = async () => {
     $('testEndpoint').disabled = false;
   }
 };
-$('saveSettings').onclick = () => {
+$('clearLibrary').onclick = async () => { try { await clearLibrary(); } catch (error) { toast('Could not clear local projects: ' + error.message); } };\n$('saveSettings').onclick = () => {
   state.endpoint = $('endpointInput').value.trim().replace(/\/$/, '');
   localStorage.setItem('flux-endpoint', state.endpoint); toast('Settings saved');
 };
