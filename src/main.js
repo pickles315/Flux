@@ -227,7 +227,7 @@ async function pick(file, isReference = false) {
 }
 
 function updateSend() {
-  $('sendBtn').disabled = !state.photo || !$('promptInput').value.trim() || state.busy;
+  $('sendBtn').disabled = (!state.photo && state.mode !== 'generate') || !$('promptInput').value.trim() || state.busy;
 }
 function renderMessages() {
   $('conversation').innerHTML = state.messages.map(m =>
