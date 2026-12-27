@@ -42,7 +42,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/") {
       return json({ name: "Flux Image API", status: env.AI ? "online" : "misconfigured", aiConfigured: Boolean(env.AI), rateLimitConfigured: Boolean(env.EDIT_LIMITER), model: MODEL }, env.AI ? 200 : 503, origin);
     }
-    if (request.method !== "POST" || url.pathname !== "/api/edit") {
+    if (request.method !== "POST" || !["/api/edit", "/api/generate"].includes(url.pathname)) {
       return json({ error: "Not found" }, 404, origin);
     }
     if (!env.AI) return json({ error: "Image model binding is not configured." }, 503, origin);
@@ -60,11 +60,12 @@ export default {
       return json({ error: "Please upload an image and an edit instruction." }, 400, origin);
     }
 
+    const isGenerate = url.pathname === "/api/generate";
     const image = incoming.get("image");
     const reference = incoming.get("reference");
     const prompt = String(incoming.get("prompt") || "").trim();
     const previous = String(incoming.get("previousInstructions") || "[]");
-    if (!validImage(image)) {
+    if (!isGenerate && !validImage(image)) {
       return json({ error: "The main image must be a JPEG, PNG, or WebP under 4 MB. Flux prepares images to fit the model's input size." }, 400, origin);
     }
     if (reference && !validImage(reference)) {
@@ -84,14 +85,15 @@ export default {
         prior.map((x, i) => (i + 1) + ". " + x).join(" ") +
         " Apply the newest instruction while preserving earlier requested changes unless the newest instruction explicitly changes them. "
       : "";
-    const fullPrompt = continuity + "Newest edit instruction: " + prompt +
+    const fullPrompt = (isGenerate ? "Create a brand-new image from this description. " : continuity + "Newest edit instruction: ") + prompt +
+      (isGenerate ? (reference ? " Use the supplied reference image as a guide for visual style, lighting, colour palette, and atmosphere, but create a new subject and composition." : "") :
       (reference ? " Use input image 1 as the visual reference for the requested changes; edit input image 0 as the base photo. Preserve the base photo's subject and composition except where the instruction asks for a change." :
-      " Edit input image 0. Preserve the subject, identity, and composition except where the instruction asks for a change.");
+      " Edit input image 0. Preserve the subject, identity, and composition except where the instruction asks for a change."));
 
     const modelInput = new FormData();
     modelInput.append("prompt", fullPrompt);
-    modelInput.append("input_image_0", image, "source." + image.type.split("/")[1]);
-    if (reference) modelInput.append("input_image_1", reference, "reference." + reference.type.split("/")[1]);
+    if (isGenerate) { if (reference) modelInput.append("input_image_0", reference, "template." + reference.type.split("/")[1]); }
+    else { modelInput.append("input_image_0", image, "source." + image.type.split("/")[1]); if (reference) modelInput.append("input_image_1", reference, "reference." + reference.type.split("/")[1]); }
     modelInput.append("width", "1024");
     modelInput.append("height", "1024");
 
