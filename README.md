@@ -40,7 +40,9 @@ The previous desktop operating-system development studio direction is retired. T
 ### Phase 3 — Library and templates
 - [ ] Persistent local project/session history and reopening.
 - [ ] Reference collections.
-- [ ] Reusable templates.
+- [x] Reusable visual templates saved from generated results, with use and delete controls.
+- [x] Text-to-image creation without a starting photo.
+- [x] Templates can guide edits and new generations.
 - [ ] Delete individual sessions and clear local history.
 
 ### Phase 4 — Quality and release
@@ -80,7 +82,7 @@ The Worker source and details are in [worker/README.md](worker/README.md). The W
 - `sessionId`: edit conversation identifier.
 - `previousInstructions`: earlier user instructions.
 
-Returns `imageBase64` and `mimeType`. The Worker does not permanently store uploaded photos; it forwards them to Workers AI for inference.
+`POST {BACKEND_URL}/api/generate` accepts a prompt and optional `reference` image (used as a visual style guide). Both endpoints return `imageBase64` and `mimeType`. The Worker does not permanently store uploaded photos; it forwards them to Workers AI for inference.
 
 ## Build Android
 

@@ -7,18 +7,19 @@ const DEFAULT_ENDPOINT = 'https://flux.forma-cloud.workers.dev';
 const state = {
   photo: null, photoBlob: null, photoUrl: null, reference: null, referenceBlob: null, referenceUrl: null,
   history: [], messages: [], endpoint: DEFAULT_ENDPOINT,
-  busy: false, sessionId: null, referenceForNextPhoto: false
+  busy: false, sessionId: null, referenceForNextPhoto: false, mode: 'edit', templates: []
 };
 const views = ['homeView', 'editorView', 'historyView', 'settingsView'];
 
 const DB_NAME = 'flux-local-library';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 function openLibrary() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'sessionId' });
+      if (!db.objectStoreNames.contains('templates')) db.createObjectStore('templates', { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -101,6 +102,60 @@ async function reopenProject(sessionId) {
   renderMessages(); updateSend(); show('editorView');
 }
 
+
+async function templateRequest(mode, action) {
+  const db = await openLibrary();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('templates', mode);
+    const request = action(tx.objectStore('templates'));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => db.close();
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+async function loadTemplates() {
+  try {
+    state.templates = (await templateRequest('readonly', store => store.getAll())).sort((a,b)=>b.created-a.created);
+    renderTemplates();
+  } catch (error) { console.warn('Could not load templates', error); }
+}
+function renderTemplates() {
+  const list = $('templatesList'); if (!list) return;
+  list.innerHTML = state.templates.map(t => '<article class="template-card"><img src="' + URL.createObjectURL(t.imageBlob) + '" alt=""><div><b>' + escapeHtml(t.name) + '</b><small>' + new Date(t.created).toLocaleDateString() + '</small><div class="template-actions"><button class="secondary-btn" data-use-template="' + t.id + '">Use template</button><button class="danger-btn" data-delete-template="' + t.id + '">Delete</button></div></div></article>').join('');
+  $('templatesEmpty').classList.toggle('hidden', state.templates.length > 0);
+}
+async function saveAsTemplate() {
+  if (!state.photoBlob) return toast('Generate or edit an image first.');
+  const name = window.prompt('Name this visual template:');
+  if (!name || !name.trim()) return;
+  await templateRequest('readwrite', store => store.put({id:crypto.randomUUID(),name:name.trim().slice(0,60),imageBlob:state.photoBlob,created:Date.now()}));
+  await loadTemplates(); toast('Template saved');
+}
+async function useTemplate(id) {
+  const t=state.templates.find(x=>x.id===id); if(!t) return;
+  if(state.referenceUrl) URL.revokeObjectURL(state.referenceUrl);
+  state.referenceBlob=t.imageBlob; state.reference=await prepareModelImage(t.imageBlob);
+  state.referenceUrl=URL.createObjectURL(t.imageBlob);
+  $('referenceThumb').src=state.referenceUrl; $('referenceStrip').classList.remove('hidden');
+  state.referenceForNextPhoto=!state.sessionId || $('editorView').classList.contains('hidden');
+  show('editorView'); updateSend(); toast('Template added as visual reference');
+}
+async function deleteTemplate(id) {
+  const t=state.templates.find(x=>x.id===id); if(!t) return;
+  if(!window.confirm('Delete the template "'+t.name+'"?')) return;
+  await templateRequest('readwrite', store=>store.delete(id)); await loadTemplates(); toast('Template deleted');
+}
+function startGeneration() {
+  state.mode='generate'; state.photo=null; state.photoBlob=null; state.sessionId=crypto.randomUUID(); state.messages=[];
+  if(state.photoUrl) URL.revokeObjectURL(state.photoUrl); state.photoUrl=null;
+  $('mainImage').classList.add('hidden'); $('emptyCanvas').classList.remove('hidden');
+  $('emptyCanvas').innerHTML='<span>✳</span><b>Describe an image to create</b>';
+  $('saveBtn').disabled=true; $('promptInput').value=''; $('editorTitle').textContent='Create an image';
+  $('promptHint').textContent='Flux will create an image from your description.';
+  renderMessages(); updateSend(); show('editorView');
+}
+
 function show(id) {
   views.forEach(v => $(v).classList.toggle('hidden', v !== id));
   document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === id));
@@ -126,9 +181,9 @@ async function prepareModelImage(file) {
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
   const blob = await new Promise((resolve, reject) =>
-    canvas.toBlob(result => result ? resolve(result) : reject(new Error('Could not prepare this image.')), 'image/jpeg', 0.88)
+    canvas.toBlob(result => result ? resolve(result) : reject(new Error('Could not prepare this image.')), 'image/png')
   );
-  return new File([blob], 'flux-input.jpg', { type: 'image/jpeg' });
+  return new File([blob], 'flux-input.png', { type: 'image/png' });
 }
 
 async function pick(file, isReference = false) {
@@ -153,7 +208,7 @@ async function pick(file, isReference = false) {
         state.referenceUrl = null; $('referenceStrip').classList.add('hidden');
       }
       state.referenceForNextPhoto = false;
-      state.photo = modelFile; state.photoBlob = file; state.photoUrl = previewUrl;
+      state.photo = modelFile; state.photoBlob = file; state.photoUrl = previewUrl; state.mode = 'edit';
       state.sessionId = crypto.randomUUID();
       state.messages = [];
       $('promptInput').value = '';
@@ -172,7 +227,7 @@ async function pick(file, isReference = false) {
 }
 
 function updateSend() {
-  $('sendBtn').disabled = !state.photo || !$('promptInput').value.trim() || state.busy;
+  $('sendBtn').disabled = (!state.photo && state.mode !== 'generate') || !$('promptInput').value.trim() || state.busy;
 }
 function renderMessages() {
   $('conversation').innerHTML = state.messages.map(m =>
@@ -193,7 +248,7 @@ async function saveHistory(label) {
 }
 async function send() {
   const prompt = $('promptInput').value.trim();
-  if (!prompt || !state.photo || state.busy) return;
+  if (!prompt || (!state.photo && state.mode !== 'generate') || state.busy) return;
   if (!state.endpoint) {
     state.messages.push({ role: 'user', text: prompt }, {
       role: 'assistant',
@@ -209,14 +264,15 @@ async function send() {
   await saveHistory(prompt);
 
   const form = new FormData();
-  form.append('image', state.photo, 'flux-source.jpg');
+  if (state.mode !== 'generate') form.append('image', state.photo, 'flux-source.jpg');
   if (state.reference) form.append('reference', state.reference, 'flux-reference.jpg');
   form.append('prompt', prompt);
   form.append('sessionId', state.sessionId || (state.sessionId = crypto.randomUUID()));
   form.append('previousInstructions', JSON.stringify(previousInstructions));
 
   try {
-    const response = await fetch(state.endpoint.replace(/\/$/, '') + '/api/edit', { method: 'POST', body: form });
+    const route = state.mode === 'generate' ? '/api/generate' : '/api/edit';
+    const response = await fetch(state.endpoint.replace(/\/$/, '') + route, { method: 'POST', body: form });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Editing service returned ' + response.status);
     if (!data.imageBase64) throw new Error('The editing service did not return an image.');
@@ -224,7 +280,8 @@ async function send() {
     const previewUrl = URL.createObjectURL(blob);
     const modelFile = await prepareModelImage(new File([blob], 'flux-result.png', { type: blob.type || 'image/png' }));
     if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
-    state.photo = modelFile; state.photoBlob = blob; state.photoUrl = previewUrl;
+    state.photo = modelFile; state.photoBlob = blob; state.photoUrl = previewUrl; state.mode='edit';
+    $('emptyCanvas').classList.add('hidden'); $('mainImage').classList.remove('hidden'); $('editorTitle').textContent='Your canvas'; $('promptHint').textContent='Your next instruction builds on the latest edit.'; $('saveBtn').disabled=false;
     $('mainImage').src = previewUrl;
     state.messages.push({ role: 'assistant', text: 'Edit complete. Your next instruction will build on this result.' });
     await saveHistory(prompt); toast('Edit complete');
@@ -252,6 +309,10 @@ $('removeReference').onclick = () => {
 };
 $('promptInput').oninput = updateSend;
 $('sendBtn').onclick = send;
+$('saveTemplateBtn').onclick = saveAsTemplate;
+$('generateBtn').onclick = startGeneration;
+$('templatesBtn').onclick = async () => { await loadTemplates(); show('templatesView'); };
+$('templatesList').onclick = async e => { const u=e.target.closest('[data-use-template]'); const d=e.target.closest('[data-delete-template]'); if(u) await useTemplate(u.dataset.useTemplate); if(d) await deleteTemplate(d.dataset.deleteTemplate); };
 $('saveBtn').onclick = async () => {
   if (!state.photoBlob) return;
   const extension = state.photoBlob.type === 'image/jpeg' ? 'jpg' : state.photoBlob.type === 'image/webp' ? 'webp' : 'png';
@@ -307,4 +368,4 @@ $('clearLibrary').onclick = async () => { try { await clearLibrary(); } catch (e
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = () => show('homeView'));
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => show(b.dataset.nav));
 if (Capacitor.isNativePlatform()) document.body.classList.add('native-app');
-show('homeView'); loadHistory();
+show('homeView'); loadHistory(); loadTemplates();
