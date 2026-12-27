@@ -3,9 +3,10 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
 const $ = id => document.getElementById(id);
+const DEFAULT_ENDPOINT = 'https://flux.forma-cloud.workers.dev';
 const state = {
   photo: null, photoBlob: null, photoUrl: null, reference: null, referenceBlob: null, referenceUrl: null,
-  history: [], messages: [], endpoint: localStorage.getItem('flux-endpoint') || '',
+  history: [], messages: [], endpoint: DEFAULT_ENDPOINT,
   busy: false, sessionId: null, referenceForNextPhoto: false
 };
 const views = ['homeView', 'editorView', 'historyView', 'settingsView'];
@@ -281,9 +282,9 @@ $('historyList').onclick = async event => {
     if (deleteButton) await deleteProject(deleteButton.dataset.delete);
   } catch (error) { toast('Could not open that project: ' + error.message); }
 };
-$('settingsBtn').onclick = () => { $('endpointInput').value = state.endpoint; show('settingsView'); };
+$('settingsBtn').onclick = () => { show('settingsView'); };
 $('testEndpoint').onclick = async () => {
-  const endpoint = $('endpointInput').value.trim().replace(/\/$/, '');
+  const endpoint = DEFAULT_ENDPOINT;
   const status = $('endpointStatus');
   if (!endpoint) { status.textContent = 'Enter your Worker URL first.'; status.dataset.state = 'error'; return; }
   status.textContent = 'Checking your editing service…'; status.dataset.state = 'loading';
@@ -291,21 +292,18 @@ $('testEndpoint').onclick = async () => {
   try {
     const response = await fetch(endpoint + '/', { method: 'GET' });
     const data = await response.json();
-    if (!response.ok || data.status !== 'online' || data.aiConfigured !== true) throw new Error(data.error || (data.aiConfigured === false ? 'Worker is deployed, but its Workers AI binding is missing. Follow the backend setup instructions.' : 'Unexpected response from service.'));
-    status.textContent = 'Connected · AI ready · Model: ' + data.model;
+    if (!response.ok || data.status !== 'online' || data.aiConfigured !== true) throw new Error(data.error || (data.aiConfigured === false ? 'Flux’s hosted image service is missing its AI connection.' : 'Unexpected response from service.'));
+    status.textContent = 'Flux service connected · AI ready · Model: ' + data.model;
     status.dataset.state = 'success';
   } catch (error) {
-    status.textContent = 'Could not connect: ' + error.message + '. Check the URL and Worker deployment.';
+    status.textContent = 'Flux could not reach its hosted editing service: ' + error.message;
     status.dataset.state = 'error';
   } finally {
     $('testEndpoint').disabled = false;
   }
 };
 $('clearLibrary').onclick = async () => { try { await clearLibrary(); } catch (error) { toast('Could not clear local projects: ' + error.message); } };
-$('saveSettings').onclick = () => {
-  state.endpoint = $('endpointInput').value.trim().replace(/\/$/, '');
-  localStorage.setItem('flux-endpoint', state.endpoint); toast('Settings saved');
-};
+
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = () => show('homeView'));
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => show(b.dataset.nav));
 if (Capacitor.isNativePlatform()) document.body.classList.add('native-app');
