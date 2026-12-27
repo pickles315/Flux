@@ -301,7 +301,8 @@ $('testEndpoint').onclick = async () => {
     $('testEndpoint').disabled = false;
   }
 };
-$('clearLibrary').onclick = async () => { try { await clearLibrary(); } catch (error) { toast('Could not clear local projects: ' + error.message); } };\n$('saveSettings').onclick = () => {
+$('clearLibrary').onclick = async () => { try { await clearLibrary(); } catch (error) { toast('Could not clear local projects: ' + error.message); } };
+$('saveSettings').onclick = () => {
   state.endpoint = $('endpointInput').value.trim().replace(/\/$/, '');
   localStorage.setItem('flux-endpoint', state.endpoint); toast('Settings saved');
 };
