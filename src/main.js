@@ -5,7 +5,7 @@ import { Share } from '@capacitor/share';
 const $ = id => document.getElementById(id);
 const DEFAULT_ENDPOINT = 'https://flux.forma-cloud.workers.dev';
 const state = {
-  photo: null, photoBlob: null, photoUrl: null, reference: null, referenceBlob: null, referenceUrl: null,
+  photo: null, photoBlob: null, photoUrl: null, originalPhoto: null, originalPhotoBlob: null, reference: null, referenceBlob: null, referenceUrl: null,
   history: [], messages: [], endpoint: DEFAULT_ENDPOINT,
   busy: false, sessionId: null, referenceForNextPhoto: false, mode: 'edit', templates: []
 };
@@ -40,7 +40,7 @@ async function persistProject(label) {
   if (!state.photoBlob || !state.sessionId) return;
   const record = {
     sessionId: state.sessionId, imageBlob: state.photoBlob,
-    referenceBlob: state.referenceBlob, messages: state.messages.slice(-40),
+    originalPhotoBlob: state.originalPhotoBlob, referenceBlob: state.referenceBlob, messages: state.messages.slice(-40),
     label: label.slice(0, 100) || 'Photo edit', time: Date.now()
   };
   await libraryRequest('readwrite', store => store.put(record));
@@ -83,6 +83,8 @@ async function reopenProject(sessionId) {
   state.sessionId = item.sessionId;
   state.photoBlob = item.imageBlob;
   state.photo = await prepareModelImage(item.imageBlob);
+  state.originalPhotoBlob = item.originalPhotoBlob || item.imageBlob;
+  state.originalPhoto = await prepareModelImage(state.originalPhotoBlob);
   state.photoUrl = URL.createObjectURL(item.imageBlob);
   state.referenceBlob = item.referenceBlob || null;
   state.referenceForNextPhoto = false;
@@ -151,7 +153,7 @@ async function deleteTemplate(id) {
   await templateRequest('readwrite', store=>store.delete(id)); await loadTemplates(); toast('Template deleted');
 }
 function startGeneration() {
-  state.mode='generate'; state.photo=null; state.photoBlob=null; state.sessionId=crypto.randomUUID(); state.messages=[];
+  state.mode='generate'; state.photo=null; state.photoBlob=null; state.originalPhoto=null; state.originalPhotoBlob=null; state.sessionId=crypto.randomUUID(); state.messages=[];
   if(state.photoUrl) URL.revokeObjectURL(state.photoUrl); state.photoUrl=null;
   $('mainImage').classList.add('hidden'); $('emptyCanvas').classList.remove('hidden');
   $('emptyCanvas').innerHTML='<span>✳</span><b>Describe an image to create</b>';
@@ -212,7 +214,7 @@ async function pick(file, isReference = false) {
         state.referenceUrl = null; $('referenceStrip').classList.add('hidden');
       }
       state.referenceForNextPhoto = false;
-      state.photo = modelFile; state.photoBlob = file; state.photoUrl = previewUrl; state.mode = 'edit';
+      state.photo = modelFile; state.photoBlob = file; state.originalPhoto = modelFile; state.originalPhotoBlob = file; state.photoUrl = previewUrl; state.mode = 'edit';
       state.sessionId = crypto.randomUUID();
       state.messages = [];
       $('promptInput').value = '';
@@ -228,6 +230,16 @@ async function pick(file, isReference = false) {
   } catch (error) {
     toast(error.message || 'This image could not be opened. Try a JPEG or PNG.');
   }
+}
+
+async function getOutputDimensions(file) {
+  if (!file) return { width: 1024, height: 1024 };
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+  const round16 = value => Math.max(256, Math.round(value / 16) * 16);
+  const dimensions = { width: round16(bitmap.width * scale), height: round16(bitmap.height * scale) };
+  bitmap.close();
+  return dimensions;
 }
 
 function updateSend() {
@@ -267,14 +279,20 @@ async function send() {
   $('sendBtn').textContent = 'Working…';
   await saveHistory(prompt);
 
+  try {
   const form = new FormData();
-  if (state.mode !== 'generate') form.append('image', state.photo, 'flux-source.jpg');
-  if (state.reference) form.append('reference', state.reference, 'flux-reference.jpg');
+  if (state.mode !== 'generate') form.append('image', state.photo, 'flux-source.png');
+  if (state.reference) form.append('reference', state.reference, 'flux-reference.png');
+  if (state.mode !== 'generate' && state.originalPhoto && previousInstructions.length > 0) {
+    form.append('originalImage', state.originalPhoto, 'flux-original.png');
+  }
+  const dimensions = state.mode === 'generate' ? { width: 1024, height: 1024 } : await getOutputDimensions(state.originalPhotoBlob || state.photoBlob);
+  form.append('width', String(dimensions.width));
+  form.append('height', String(dimensions.height));
   form.append('prompt', prompt);
   form.append('sessionId', state.sessionId || (state.sessionId = crypto.randomUUID()));
   form.append('previousInstructions', JSON.stringify(previousInstructions));
 
-  try {
     const route = state.mode === 'generate' ? '/api/generate' : '/api/edit';
     const response = await fetch(state.endpoint.replace(/\/$/, '') + route, { method: 'POST', body: form });
     const data = await response.json().catch(() => ({}));

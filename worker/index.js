@@ -63,10 +63,14 @@ export default {
     const isGenerate = url.pathname === "/api/generate";
     const image = incoming.get("image");
     const reference = incoming.get("reference");
+    const originalImage = incoming.get("originalImage");
     const prompt = String(incoming.get("prompt") || "").trim();
     const previous = String(incoming.get("previousInstructions") || "[]");
     if (!isGenerate && !validImage(image)) {
       return json({ code: image instanceof File && image.size > MAX_IMAGE_BYTES ? "IMAGE_TOO_LARGE" : "INVALID_IMAGE", error: image instanceof File && image.size > MAX_IMAGE_BYTES ? "This image is too large to process. Choose a smaller image." : "This image format isn't supported. Use JPEG, PNG, or WebP." }, 400, origin);
+    }
+    if (originalImage && !validImage(originalImage)) {
+      return json({ code: "ORIGINAL_IMAGE_REJECTED", error: "The original photo reference couldn't be used. Please reopen the project or choose the photo again." }, 400, origin);
     }
     if (reference && !validImage(reference)) {
       return json({ code: reference instanceof File && reference.size > MAX_IMAGE_BYTES ? "REFERENCE_IMAGE_TOO_LARGE" : "REFERENCE_IMAGE_REJECTED", error: reference instanceof File && reference.size > MAX_IMAGE_BYTES ? "The reference image is too large. Choose a smaller image." : "The reference image couldn't be used. Try another JPEG, PNG, or WebP image." }, 400, origin);
@@ -85,17 +89,29 @@ export default {
         prior.map((x, i) => (i + 1) + ". " + x).join(" ") +
         " Apply the newest instruction while preserving earlier requested changes unless the newest instruction explicitly changes them. "
       : "";
+    const identityIndex = reference ? "2" : "1";
+    const identityProtection = isGenerate ? "" : originalImage
+      ? ` Use input image ${identityIndex} as the original-photo identity anchor. Preserve the same person's facial identity: face shape and proportions, eye shape and colour, eyebrows, nose, mouth, and skin tone. Keep the current base image's hairstyle, hairline, and hair colour unless the current or an earlier instruction explicitly changed them; do not revert a previously requested hair change to the original. Do not redesign, beautify, age, or reinterpret the person's face. Preserve every earlier requested edit while keeping all unrelated details unchanged.`
+      : " Preserve the existing person's identity and all unrequested facial and hair details.";
     const fullPrompt = (isGenerate ? "Create a brand-new image from this description. " : continuity + "Newest edit instruction: ") + prompt +
       (isGenerate ? (reference ? " Use the supplied reference image as a guide for visual style, lighting, colour palette, and atmosphere, but create a new subject and composition." : "") :
-      (reference ? " Use input image 1 as the visual reference for the requested changes; edit input image 0 as the base photo. Preserve the base photo's subject and composition except where the instruction asks for a change." :
-      " Edit input image 0. Preserve the subject, identity, and composition except where the instruction asks for a change."));
+      (reference ? " Use input image 1 as a visual guide only; edit input image 0 as the base photo. Do not copy the reference person's identity. Preserve the base photo's subject and composition except where the instruction asks for a change." :
+      " Edit input image 0. Preserve the subject, identity, and composition except where the instruction asks for a change.")) + identityProtection;
 
     const modelInput = new FormData();
     modelInput.append("prompt", fullPrompt);
     if (isGenerate) { if (reference) modelInput.append("input_image_0", reference, "template." + reference.type.split("/")[1]); }
-    else { modelInput.append("input_image_0", image, "source." + image.type.split("/")[1]); if (reference) modelInput.append("input_image_1", reference, "reference." + reference.type.split("/")[1]); }
-    modelInput.append("width", "1024");
-    modelInput.append("height", "1024");
+    else {
+      modelInput.append("input_image_0", image, "source." + image.type.split("/")[1]);
+      if (reference) modelInput.append("input_image_1", reference, "reference." + reference.type.split("/")[1]);
+      if (originalImage) modelInput.append(reference ? "input_image_2" : "input_image_1", originalImage, "original." + originalImage.type.split("/")[1]);
+    }
+    const requestedWidth = Number(incoming.get("width"));
+    const requestedHeight = Number(incoming.get("height"));
+    const outputWidth = Number.isInteger(requestedWidth) && requestedWidth >= 256 && requestedWidth <= 1024 && requestedWidth % 16 === 0 ? requestedWidth : 1024;
+    const outputHeight = Number.isInteger(requestedHeight) && requestedHeight >= 256 && requestedHeight <= 1024 && requestedHeight % 16 === 0 ? requestedHeight : 1024;
+    modelInput.append("width", String(outputWidth));
+    modelInput.append("height", String(outputHeight));
 
     try {
       const encoded = new Response(modelInput);

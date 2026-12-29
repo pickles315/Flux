@@ -31,7 +31,10 @@ The previous desktop operating-system development studio direction is retired. T
 - [x] Implement Cloudflare Worker POST /api/edit endpoint.
 - [x] Send base image and optional reference image to model.
 - [x] Continue edits from the latest result and include prior instructions.
+- [x] Keep the first uploaded photo as a stable identity/detail reference on follow-up edits.
+- [x] Preserve the original photo's aspect ratio in generated output dimensions.
 - [x] Validate image MIME types, file sizes, prompt length, and basic request rate.
+- [ ] Run multi-turn portrait tests to measure face, hair, eye-colour, and detail consistency.
 - [ ] Deploy Worker to a Cloudflare account and configure the app endpoint.
 - [ ] Test real outfit, scene, background, object, and lighting edits.
 - [ ] Add stronger per-user fair-use accounting and abuse controls.
@@ -77,7 +80,9 @@ The Worker source and details are in [worker/README.md](worker/README.md). The W
 
 `POST {BACKEND_URL}/api/edit`, multipart form fields:
 - `image`: current source image (latest result on follow-up edits).
-- `reference`: optional reference image.
+- `reference`: optional style/content reference image.
+- `originalImage`: optional original-photo identity/detail anchor on follow-up edits.
+- `width` / `height`: aspect-ratio-preserving output dimensions.
 - `prompt`: latest natural-language instruction.
 - `sessionId`: edit conversation identifier.
 - `previousInstructions`: earlier user instructions.
