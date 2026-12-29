@@ -279,6 +279,7 @@ async function send() {
   $('sendBtn').textContent = 'Working…';
   await saveHistory(prompt);
 
+  try {
   const form = new FormData();
   if (state.mode !== 'generate') form.append('image', state.photo, 'flux-source.png');
   if (state.reference) form.append('reference', state.reference, 'flux-reference.png');
@@ -292,7 +293,6 @@ async function send() {
   form.append('sessionId', state.sessionId || (state.sessionId = crypto.randomUUID()));
   form.append('previousInstructions', JSON.stringify(previousInstructions));
 
-  try {
     const route = state.mode === 'generate' ? '/api/generate' : '/api/edit';
     const response = await fetch(state.endpoint.replace(/\/$/, '') + route, { method: 'POST', body: form });
     const data = await response.json().catch(() => ({}));
