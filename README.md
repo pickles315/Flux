@@ -55,6 +55,18 @@ The previous desktop operating-system development studio direction is retired. T
 - [ ] Signed release APK and versioned GitHub Releases.
 - [ ] Privacy policy and third-party processing disclosure.
 
+## Content mode and future age verification
+
+The current Settings screen includes a temporary development slider for the future content-mode preference. It stores only a local preference; it does not unlock additional or age-restricted capabilities. Standard mode remains the effective mode while age restrictions are enabled.
+
+The centralized `CONTENT_SETTINGS` flags in `src/main.js` are:
+- `ageRestrictionsEnabled: true` — keep age-gated capabilities restricted.
+- `ageVerified: false` — no verification provider is connected yet.
+- `expandedModeEnabled: false` — expanded capabilities remain disabled.
+- `developmentMode: true` — show the temporary preference control.
+
+Before public release, replace the development slider with a verified-account toggle, integrate an age-verification provider, and enforce eligibility in the Cloudflare Worker. The app-side preference must never be treated as proof of age or authorization.
+
 ## AI model and free allowance
 
 The Worker uses Cloudflare Workers AI with `@cf/black-forest-labs/flux-2-klein-4b`. It supports image editing and up to four input images. Flux resizes uploaded images so the model's reference inputs remain below 512 × 512 pixels.
