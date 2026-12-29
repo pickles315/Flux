@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
@@ -364,10 +365,46 @@ async function send() {
   }
 }
 
-$('choosePhoto').onclick = () => $('photoPicker').click();
-$('cameraBtn').onclick = () => $('cameraPicker').click();
-$('referenceBtn').onclick = () => $('referencePicker').click();
-$('addReferenceInline').onclick = () => $('referencePicker').click();
+// Android's native picker decodes gallery formats such as HEIC and returns
+// a normalized JPEG. This avoids relying on the Android WebView image decoder.
+async function pickWithNativeCamera(source, isReference = false) {
+  try {
+    const photo = await Camera.getPhoto({
+      quality: 96,
+      allowEditing: false,
+      correctOrientation: true,
+      resultType: CameraResultType.Base64,
+      source,
+      format: 'jpeg',
+      width: 4096,
+      height: 4096,
+      webUseInput: false
+    });
+    if (!photo.base64String) throw new Error('Android did not return photo data.');
+    const binary = atob(photo.base64String);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const jpeg = new File([new Blob([bytes], { type: 'image/jpeg' })],
+      'flux-native-photo.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+    await pick(jpeg, isReference);
+  } catch (error) {
+    if (error?.message && /cancel/i.test(error.message)) return;
+    toast('Could not import photo: ' + (error?.message || 'Please try another image.'));
+  }
+}
+
+$('choosePhoto').onclick = () => Capacitor.isNativePlatform()
+  ? pickWithNativeCamera(CameraSource.Photos)
+  : $('photoPicker').click();
+$('cameraBtn').onclick = () => Capacitor.isNativePlatform()
+  ? pickWithNativeCamera(CameraSource.Camera)
+  : $('cameraPicker').click();
+$('referenceBtn').onclick = () => Capacitor.isNativePlatform()
+  ? pickWithNativeCamera(CameraSource.Photos, true)
+  : $('referencePicker').click();
+$('addReferenceInline').onclick = () => Capacitor.isNativePlatform()
+  ? pickWithNativeCamera(CameraSource.Photos, true)
+  : $('referencePicker').click();
 $('photoPicker').onchange = e => { pick(e.target.files[0]); e.target.value = ''; };
 $('cameraPicker').onchange = e => { pick(e.target.files[0]); e.target.value = ''; };
 $('referencePicker').onchange = e => { pick(e.target.files[0], true); e.target.value = ''; };
