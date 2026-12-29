@@ -5,8 +5,9 @@ This backend connects Flux to Cloudflare Workers AI using **FLUX.2 [klein] 4B**.
 ## Why this model
 
 - Supports image editing and up to four image inputs.
-- The Worker sends the base photo as `input_image_0` and an optional reference as `input_image_1`.
-- The app resizes images so each input is no larger than 512 × 512 pixels, as required by the model's multi-reference input path.
+- The Worker sends the latest edited photo as `input_image_0` and an optional user reference as `input_image_1`.
+- On follow-up edits, the app also sends the immutable first photo as an identity/detail anchor (`input_image_1` when there is no user reference, otherwise `input_image_2`). This gives the model a stable reference for the person's face and hair instead of relying only on its previous generated output.
+- The model input path requires each image to be smaller than 512 × 512 pixels, so inputs are still downscaled. The app keeps the original photo locally and uses it as the anchor on later turns; generated output dimensions now follow the original photo's aspect ratio instead of always forcing a square.
 - The model uses four fixed inference steps.
 
 ## Deploy
@@ -26,7 +27,9 @@ The Worker uses the Cloudflare AI binding; no provider key is placed in the Andr
 `POST /api/edit`, multipart form fields:
 
 - `image`: current source image (latest edit for follow-up turns).
-- `reference`: optional reference image.
+- `reference`: optional style/content reference image.
+- `originalImage`: optional original-photo identity/detail anchor for follow-up edits.
+- `width` / `height`: output dimensions, preserving the original photo's aspect ratio (bounded to 256–1024 and multiples of 16).
 - `prompt`: latest instruction.
 - `previousInstructions`: JSON array of earlier instructions in the session.
 
