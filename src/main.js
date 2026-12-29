@@ -5,6 +5,31 @@ import { Share } from '@capacitor/share';
 
 const $ = id => document.getElementById(id);
 const DEFAULT_ENDPOINT = 'https://flux.forma-cloud.workers.dev';
+
+// Centralized content-mode settings. The selector is a development preference
+// only: age-gated capabilities stay unavailable until a real verifier and
+// server-side enforcement are integrated before public release.
+const CONTENT_SETTINGS = Object.freeze({
+  ageRestrictionsEnabled: true,
+  ageVerified: false,
+  expandedModeEnabled: false,
+  developmentMode: true
+});
+const CONTENT_MODE_STORAGE_KEY = 'flux-content-mode-preference';
+function getContentModePreference() {
+  return localStorage.getItem(CONTENT_MODE_STORAGE_KEY) === 'expanded' ? 'expanded' : 'standard';
+}
+function setContentModePreference(value) {
+  const preference = value === 'expanded' ? 'expanded' : 'standard';
+  localStorage.setItem(CONTENT_MODE_STORAGE_KEY, preference);
+  return preference;
+}
+function getEffectiveContentMode() {
+  // Client-side preference never grants access to age-restricted capabilities.
+  if (CONTENT_SETTINGS.ageRestrictionsEnabled &&
+      (!CONTENT_SETTINGS.ageVerified || !CONTENT_SETTINGS.expandedModeEnabled)) return 'standard';
+  return getContentModePreference();
+}
 const state = {
   photo: null, photoBlob: null, photoUrl: null, originalPhoto: null, originalPhotoBlob: null, reference: null, referenceBlob: null, referenceUrl: null,
   history: [], messages: [], endpoint: DEFAULT_ENDPOINT,
@@ -451,6 +476,27 @@ $('historyList').onclick = async event => {
   } catch (error) { toast('Could not open that project: ' + error.message); }
 };
 $('settingsBtn').onclick = () => { show('settingsView'); };
+const contentModeSlider = $('contentModeSlider');
+const contentModeValue = $('contentModeValue');
+const contentModeStatus = $('contentModeStatus');
+function renderContentModeSettings() {
+  if (!contentModeSlider || !contentModeValue || !contentModeStatus) return;
+  const preference = getContentModePreference();
+  contentModeSlider.value = preference === 'expanded' ? '1' : '0';
+  contentModeValue.textContent = preference === 'expanded' ? 'Expanded (preview)' : 'Standard';
+  const effectiveMode = getEffectiveContentMode();
+  contentModeStatus.textContent = effectiveMode === 'standard'
+    ? 'Standard mode remains active. This development slider only saves a future preference; it does not unlock restricted capabilities.'
+    : 'Expanded mode is available.';
+}
+if (contentModeSlider) {
+  contentModeSlider.addEventListener('input', () => {
+    const preference = setContentModePreference(contentModeSlider.value === '1' ? 'expanded' : 'standard');
+    contentModeValue.textContent = preference === 'expanded' ? 'Expanded (preview)' : 'Standard';
+    renderContentModeSettings();
+  });
+  renderContentModeSettings();
+}
 $('testEndpoint').onclick = async () => {
   const endpoint = DEFAULT_ENDPOINT;
   const status = $('endpointStatus');
