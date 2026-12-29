@@ -175,21 +175,49 @@ function escapeHtml(s) {
 }
 
 // FLUX.2 Klein's reference-image inputs must be smaller than 512 × 512.
-// Keep the full-resolution preview locally, and send a resized JPEG to the model.
+// Some Android/Chromium builds intermittently fail createImageBitmap; fall back
+// to the browser image decoder, then normalize every upload to a standard JPEG.
+async function decodeImageSource(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    return { source: bitmap, width: bitmap.width, height: bitmap.height, cleanup: () => bitmap.close() };
+  } catch (bitmapError) {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    try {
+      image.src = url;
+      await image.decode();
+      return {
+        source: image,
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+        cleanup: () => URL.revokeObjectURL(url)
+      };
+    } catch (imageError) {
+      URL.revokeObjectURL(url);
+      throw new Error('This photo could not be decoded. Try exporting it as a JPEG or PNG and selecting it again.');
+    }
+  }
+}
+
 async function prepareModelImage(file) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 511 / Math.max(bitmap.width, bitmap.height));
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = width; canvas.height = height;
-  const ctx = canvas.getContext('2d', { alpha: false });
-  ctx.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-  const blob = await new Promise((resolve, reject) =>
-    canvas.toBlob(result => result ? resolve(result) : reject(new Error('Could not prepare this image.')), 'image/png')
-  );
-  return new File([blob], 'flux-input.png', { type: 'image/png' });
+  const decoded = await decodeImageSource(file);
+  try {
+    const scale = Math.min(1, 511 / Math.max(decoded.width, decoded.height));
+    const width = Math.max(1, Math.round(decoded.width * scale));
+    const height = Math.max(1, Math.round(decoded.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('Could not prepare this image on this device.');
+    ctx.drawImage(decoded.source, 0, 0, width, height);
+    const blob = await new Promise((resolve, reject) =>
+      canvas.toBlob(result => result ? resolve(result) : reject(new Error('Could not prepare this image.')), 'image/jpeg', 0.92)
+    );
+    return new File([blob], 'flux-input.jpg', { type: 'image/jpeg' });
+  } finally {
+    decoded.cleanup();
+  }
 }
 
 async function pick(file, isReference = false) {
@@ -234,12 +262,14 @@ async function pick(file, isReference = false) {
 
 async function getOutputDimensions(file) {
   if (!file) return { width: 1024, height: 1024 };
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
-  const round16 = value => Math.max(256, Math.round(value / 16) * 16);
-  const dimensions = { width: round16(bitmap.width * scale), height: round16(bitmap.height * scale) };
-  bitmap.close();
-  return dimensions;
+  const decoded = await decodeImageSource(file);
+  try {
+    const scale = Math.min(1, 1024 / Math.max(decoded.width, decoded.height));
+    const round16 = value => Math.max(256, Math.round(value / 16) * 16);
+    return { width: round16(decoded.width * scale), height: round16(decoded.height * scale) };
+  } finally {
+    decoded.cleanup();
+  }
 }
 
 function updateSend() {
