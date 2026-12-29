@@ -90,9 +90,9 @@ export default {
         " Apply the newest instruction while preserving earlier requested changes unless the newest instruction explicitly changes them. "
       : "";
     const identityIndex = reference ? "2" : "1";
-    const identityProtection = !isGenerate && originalImage
-      ? ` Use input image ${identityIndex} as the original-photo identity anchor. The person must remain recognizably the exact same individual as in that original: preserve facial structure, eye shape and colour, eyebrows, nose, mouth, skin tone, hairline, hairstyle, and hair colour. Do not redesign, beautify, age, or reinterpret the person's face or hair. Only change a protected feature when the newest instruction explicitly requests that exact change. Keep all unrelated details unchanged.`
-      : " Preserve the existing person's identity and all unrequested facial and hair details.";
+    const identityProtection = isGenerate ? "" : originalImage
+      ? ` Use input image ${identityIndex} as the original-photo identity anchor. Preserve the same person's facial identity: face shape and proportions, eye shape and colour, eyebrows, nose, mouth, and skin tone. Keep the current base image's hairstyle, hairline, and hair colour unless the current or an earlier instruction explicitly changed them; do not revert a previously requested hair change to the original. Do not redesign, beautify, age, or reinterpret the person's face. Preserve every earlier requested edit while keeping all unrelated details unchanged.`
+      : " Preserve the existing person's identity and all unrequested facial and hair details.");
     const fullPrompt = (isGenerate ? "Create a brand-new image from this description. " : continuity + "Newest edit instruction: ") + prompt +
       (isGenerate ? (reference ? " Use the supplied reference image as a guide for visual style, lighting, colour palette, and atmosphere, but create a new subject and composition." : "") :
       (reference ? " Use input image 1 as a visual guide only; edit input image 0 as the base photo. Do not copy the reference person's identity. Preserve the base photo's subject and composition except where the instruction asks for a change." :
