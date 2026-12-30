@@ -339,7 +339,7 @@ async function send() {
   const form = new FormData();
   if (state.mode !== 'generate') form.append('image', state.photo, 'flux-source.png');
   if (state.reference) form.append('reference', state.reference, 'flux-reference.png');
-  if (state.mode !== 'generate' && state.originalPhoto && previousInstructions.length > 0) {
+  if (state.mode !== 'generate' && state.originalPhoto) {
     form.append('originalImage', state.originalPhoto, 'flux-original.png');
   }
   const dimensions = state.mode === 'generate' ? { width: 1024, height: 1024 } : await getOutputDimensions(state.originalPhotoBlob || state.photoBlob);
