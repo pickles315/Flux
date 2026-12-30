@@ -16,6 +16,18 @@ function json(data, status = 200, origin = "*") {
   });
 }
 
+function buildEditGuidance(prompt, isGenerate, hasReference) {
+  if (isGenerate) return ' QUALITY GUIDANCE: create a coherent composition with natural lighting, believable materials, consistent perspective, clean anatomy, and fine detail. Avoid accidental text, duplicated objects, warped geometry, and clutter.' + (hasReference ? ' Use the reference for requested visual direction only; do not copy unrelated subjects or layout.' : '');
+  const p = prompt.toLowerCase();
+  let g = ' QUALITY GUIDANCE: perform a controlled photo edit, not a fresh recreation. Respect source camera angle, perspective, framing, proportions, and lighting. Keep textures and edges natural; avoid blur, plastic skin, oversharpening, halos, duplicated details, warped shapes, and invented text. Preserve all unmentioned objects and background details.';
+  if (/background|backdrop|location|environment|scenery|replace the scene|change the scene/.test(p)) g += ' Keep the foreground subject and silhouette intact while changing only the requested background; blend boundaries and lighting naturally.';
+  if (/hair|hairstyle|clothes|outfit|shirt|jacket|dress|makeup|glasses|hat/.test(p)) g += ' Apply appearance changes only to the feature or clothing explicitly named. Do not make secondary changes to face, hair, expression, pose, or other clothing.';
+  if (/remove|erase|delete|add|insert|replace|object|person/.test(p)) g += ' Change only the specifically named object(s); preserve nearby objects, hands, faces, and scene geometry.';
+  if (/light|lighting|shadow|sunset|sunrise|night|daytime|brighten|darken/.test(p)) g += ' Adjust illumination and shadows consistently without changing identity, facial structure, hairstyle, or object placement.';
+  if (hasReference) g += ' Use the reference only for requested attributes; do not transfer its people, face, pose, or unrelated composition.';
+  return g;
+}
+
 function validImage(file) {
   return file instanceof File &&
     ALLOWED_TYPES.has(file.type) &&
@@ -96,7 +108,7 @@ export default {
     const fullPrompt = (isGenerate ? "Create a brand-new image from this description. " : continuity + "Newest edit instruction: ") + prompt +
       (isGenerate ? (reference ? " Use the supplied reference image as a guide for visual style, lighting, colour palette, and atmosphere, but create a new subject and composition." : "") :
       (reference ? " Use input image 1 as a visual guide only; edit input image 0 as the base photo. Do not copy the reference person's identity. Preserve the base photo's subject and composition except where the instruction asks for a change." :
-      " Edit input image 0. Preserve the subject, identity, and composition except where the instruction asks for a change.")) + identityProtection;
+      " Edit input image 0. Preserve the subject, identity, and composition except where the instruction asks for a change.")) + buildEditGuidance(prompt, isGenerate, Boolean(reference)) + identityProtection;
 
     const modelInput = new FormData();
     modelInput.append("prompt", fullPrompt);
