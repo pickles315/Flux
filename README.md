@@ -35,6 +35,9 @@ The previous desktop operating-system development studio direction is retired. T
 - [x] Preserve the original photo's aspect ratio in generated output dimensions.
 - [x] Validate image MIME types, file sizes, prompt length, and basic request rate.
 - [ ] Run multi-turn portrait tests to measure face, hair, eye-colour, and detail consistency.
+- [x] Send the immutable original photo as an identity/detail anchor on the first edit and follow-ups.
+- [x] Add task-aware guidance for backgrounds, appearance, object changes, and lighting.
+- [x] Strengthen generation guidance for composition, anatomy, materials, and artifact avoidance.
 - [ ] Deploy Worker to a Cloudflare account and configure the app endpoint.
 - [ ] Test real outfit, scene, background, object, and lighting edits.
 - [ ] Add stronger per-user fair-use accounting and abuse controls.
