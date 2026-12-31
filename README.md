@@ -60,7 +60,7 @@ The previous desktop operating-system development studio direction is retired. T
 
 ## Mature generation preview and future age verification
 
-Settings includes an opt-in development preview for mature text-to-image generations. It does not apply to photo edits, rejects reference images when enabled, and does not override the image provider's safety rules. This preview is not age verification or access control: the Worker is public and a caller can send the generation flag directly. Do not treat it as production-ready; keep mature generation disabled in production until account-bound age verification and server-side authorization are integrated.
+Settings includes a development selector for future mature text-to-image generation. Mature mode is local-only and is currently unavailable because the app does not yet include an on-device inference runtime. Selecting it must never send the prompt to the cloud Worker; Standard generation and all photo edits continue to use the cloud service. This selector is not age verification or access control. A production release needs age/consent safeguards and a model/runtime whose license and policies permit the intended use.
 
 The centralized `CONTENT_SETTINGS` flags in `src/main.js` are:
 - `ageRestrictionsEnabled: true` — keep age-gated capabilities restricted.
@@ -68,7 +68,7 @@ The centralized `CONTENT_SETTINGS` flags in `src/main.js` are:
 - `expandedModeEnabled: false` — age-verified expanded capabilities remain disabled.
 - `developmentMode: true` — show the temporary preference control.
 
-Before public release, replace the preview toggle with a verified-account setting, integrate an age-assurance provider, and enforce eligibility in the Cloudflare Worker. The app-side preference must never be treated as proof of age or authorization.
+Before public release, integrate an age-assurance provider and appropriate consent safeguards. The app-side preference must never be treated as proof of age or authorization.
 
 ## AI model and free allowance
 
@@ -101,7 +101,7 @@ The Worker source and details are in [worker/README.md](worker/README.md). The W
 - `prompt`: latest natural-language instruction.
 - `sessionId`: edit conversation identifier.
 - `previousInstructions`: earlier user instructions.
-- `allowMatureContent`: optional `true` for the unverified generation preview; honored only by `/api/generate`, and rejected with a reference image.
+- `allowMatureContent`: rejected by the Worker. Mature mode is reserved for future on-device inference and must not be sent to the cloud.
 
 `POST {BACKEND_URL}/api/generate` accepts a prompt and optional `reference` image (used as a visual style guide). Both endpoints return `imageBase64` and `mimeType`. The Worker does not permanently store uploaded photos; it forwards them to Workers AI for inference.
 

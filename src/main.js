@@ -190,7 +190,7 @@ function startGeneration() {
   $('emptyCanvas').innerHTML='<span>✳</span><b>Describe an image to create</b>';
   $('saveBtn').disabled=true; $('promptInput').value=''; $('editorTitle').textContent='Create an image';
   $('promptHint').textContent=getEffectiveContentMode()==='generation-preview'
-    ? 'Mature generation preview is on. Provider safety rules still apply.'
+    ? 'Mature preview is local-only and unavailable until an on-device model is installed.'
     : 'Standard generation mode is on.';
   renderMessages(); updateSend(); show('editorView');
 }
@@ -330,10 +330,17 @@ async function saveHistory(label) {
 async function send() {
   const prompt = $('promptInput').value.trim();
   if (!prompt || (!state.photo && state.mode !== 'generate') || state.busy) return;
-  const allowMatureGeneration = state.mode === 'generate' &&
+  const localMatureGeneration = state.mode === 'generate' &&
     getEffectiveContentMode() === 'generation-preview';
-  if (allowMatureGeneration && state.reference) {
-    toast('Remove the reference image before generating mature content.');
+  if (localMatureGeneration) {
+    state.messages.push({ role: 'user', text: prompt }, {
+      role: 'assistant',
+      text: 'Mature preview is local-only, but this build does not have a local image model installed yet. Nothing was sent to Cloudflare. Switch to Standard mode to generate with the cloud service.'
+    });
+    renderMessages();
+    $('promptInput').value = '';
+    updateSend();
+    await saveHistory(prompt);
     return;
   }
   if (!state.endpoint) {
@@ -363,7 +370,6 @@ async function send() {
   form.append('prompt', prompt);
   form.append('sessionId', state.sessionId || (state.sessionId = crypto.randomUUID()));
   form.append('previousInstructions', JSON.stringify(previousInstructions));
-  if (allowMatureGeneration) form.append('allowMatureContent', 'true');
 
     const route = state.mode === 'generate' ? '/api/generate' : '/api/edit';
     const response = await fetch(state.endpoint.replace(/\/$/, '') + route, { method: 'POST', body: form });
@@ -524,7 +530,7 @@ function renderContentModeSettings() {
   contentModeValue.textContent = preference === 'expanded' ? 'Mature preview' : 'Standard';
   const effectiveMode = getEffectiveContentMode();
   contentModeStatus.textContent = effectiveMode === 'generation-preview'
-    ? 'Mature preview enabled for text-to-image only. This is not age verification; image-provider safety rules still apply.'
+    ? 'Local-only mode selected, but on-device model support is not installed yet. No cloud request will be made.'
     : 'Mature generation is off. Photo edits always remain in standard mode.';
 }
 if (contentModeSlider) {
@@ -533,7 +539,7 @@ if (contentModeSlider) {
     contentModeValue.textContent = preference === 'expanded' ? 'Mature preview' : 'Standard';
     if (state.mode === 'generate') {
       $('promptHint').textContent=preference === 'expanded'
-        ? 'Mature generation preview is on. Provider safety rules still apply.'
+        ? 'Mature preview is local-only and unavailable until an on-device model is installed.'
         : 'Standard generation mode is on.';
     }
     renderContentModeSettings();

@@ -37,6 +37,8 @@ Response: `{ "imageBase64": "...", "mimeType": "image/png", "model": "..." }`.
 
 The service does not permanently store uploaded photos. Images are forwarded to Workers AI for inference. Review Cloudflare and model-provider terms before public launch.
 
+Mature generation is local-only and is not implemented in this Worker. Requests that send `allowMatureContent=true` are rejected; only the standard generation path uses Cloudflare Workers AI.
+
 ## Free allowance
 
 Cloudflare Workers AI currently lists a shared 10,000-Neuron daily free allocation, resetting at 00:00 UTC. It is an account-wide allowance, not 10,000 neurons per Flux user. When it is exhausted, inference can fail until the reset. See https://developers.cloudflare.com/workers-ai/platform/pricing/.
