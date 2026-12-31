@@ -87,7 +87,7 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-Copy the deployed Worker URL (usually `https://flux-image-api.<your-subdomain>.workers.dev`) into Flux Settings as the Editing service URL.
+The app uses a default Worker URL set by `DEFAULT_ENDPOINT` in `src/main.js`. If you deploy to a different URL, update that constant and the displayed service address in `index.html`, then rebuild the APK. The Settings screen can test the configured URL but does not currently let you change it.
 
 The Worker source and details are in [worker/README.md](worker/README.md). The Worker has a basic per-IP burst limiter, but it is not authentication or a strict per-user daily quota. A public launch needs stronger abuse protection and transparent usage limits.
 

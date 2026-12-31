@@ -3,7 +3,7 @@ import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Media } from '@capacitor-community/media';
 
 const $ = id => document.getElementById(id);
-const DEFAULT_ENDPOINT = 'https://flux.forma-cloud.workers.dev';
+const DEFAULT_ENDPOINT = 'https://flux-image-api.forma-cloud.workers.dev';
 
 // Centralized content-mode settings. The selector is a development preference
 // only: age-gated capabilities stay unavailable until a real verifier and
