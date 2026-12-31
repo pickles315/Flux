@@ -10,6 +10,7 @@
 .content-mode-label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;font-size:12px}
 .content-mode-label strong{color:#c4b5fd}
 .content-mode-slider{display:block;width:100%;margin:14px 0 5px;accent-color:var(--purple)}
+.content-mode-slider:focus-visible{outline:2px solid #c4b5fd;outline-offset:3px}
 .content-mode-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:10px}
 .content-mode-status{padding-top:9px;border-top:1px solid var(--line);margin-top:12px!important}
 

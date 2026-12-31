@@ -22,6 +22,7 @@ function buildEditGuidance(prompt, isGenerate, hasReference) {
   let g = ' QUALITY GUIDANCE: perform a controlled photo edit, not a fresh recreation. Respect source camera angle, perspective, framing, proportions, and lighting. Keep textures and edges natural; avoid blur, plastic skin, oversharpening, halos, duplicated details, warped shapes, and invented text. Preserve all unmentioned objects and background details.';
   if (/background|backdrop|location|environment|scenery|replace the scene|change the scene/.test(p)) g += ' Keep the foreground subject and silhouette intact while changing only the requested background; blend boundaries and lighting naturally.';
   if (/hair|hairstyle|clothes|outfit|shirt|jacket|dress|makeup|glasses|hat/.test(p)) g += ' Apply appearance changes only to the feature or clothing explicitly named. Do not make secondary changes to face, hair, expression, pose, or other clothing.';
+  if (/face|facial|eye|eyes|iris|pupil|eyelash|eyelashes|eyebrow|eyebrows|brow|hair|hairstyle|hairline|strand|skin texture/.test(p)) g += " For requested facial, eye, or hair edits, render crisp, natural fine detail such as realistic skin texture, distinct iris and lash detail, and individual hair strands. Preserve the subject's identity, face shape, feature size and spacing, head and body proportions, expression, age appearance, and hairline/silhouette unless the instruction explicitly requests a change. Avoid beautification, proportion shifts, duplicated features, and artificial texture.";
   if (/remove|erase|delete|add|insert|replace|object|person/.test(p)) g += ' Change only the specifically named object(s); preserve nearby objects, hands, faces, and scene geometry.';
   if (/light|lighting|shadow|sunset|sunrise|night|daytime|brighten|darken/.test(p)) g += ' Adjust illumination and shadows consistently without changing identity, facial structure, hairstyle, or object placement.';
   if (hasReference) g += ' Use the reference only for requested attributes; do not transfer its people, face, pose, or unrelated composition.';
@@ -73,11 +74,15 @@ export default {
     }
 
     const isGenerate = url.pathname === "/api/generate";
+    const allowMatureContent = isGenerate && incoming.get("allowMatureContent") === "true";
     const image = incoming.get("image");
     const reference = incoming.get("reference");
     const originalImage = incoming.get("originalImage");
     const prompt = String(incoming.get("prompt") || "").trim();
     const previous = String(incoming.get("previousInstructions") || "[]");
+    if (allowMatureContent && reference) {
+      return json({ code: "MATURE_REFERENCE_BLOCKED", error: "Remove the reference image before generating mature content." }, 400, origin);
+    }
     if (!isGenerate && !validImage(image)) {
       return json({ code: image instanceof File && image.size > MAX_IMAGE_BYTES ? "IMAGE_TOO_LARGE" : "INVALID_IMAGE", error: image instanceof File && image.size > MAX_IMAGE_BYTES ? "This image is too large to process. Choose a smaller image." : "This image format isn't supported. Use JPEG, PNG, or WebP." }, 400, origin);
     }
@@ -105,10 +110,13 @@ export default {
     const identityProtection = isGenerate ? "" : originalImage
       ? ` STRICT PHOTO-EDITING CONSTRAINT: input image ${identityIndex} is the original identity reference; input image 0 is the current edit and must remain the visual base. Treat this as a precise localized edit, not a re-generation. Keep the person's face recognizably identical to the source: exact face shape, facial proportions, eyes (shape, colour, spacing), brows, nose, lips, skin tone, age appearance, and expression. Preserve the existing hairstyle exactly: hairline, part, length, silhouette, texture, curl pattern, strands, volume, and colour. Never alter hair or facial features unless the user's latest instruction explicitly asks for that specific change. Do not apply beauty retouching, face enhancement, smoothing, symmetry correction, or stylistic reinterpretation. Change only the requested area; keep all pixels/details outside it as close to the current base image as possible. If an edit conflicts with identity preservation, prioritize identity and make the smallest possible change. Maintain all prior user-requested changes.`
       : " STRICTLY preserve the person's same face and hairstyle, including hairline, part, length, texture, colour, facial proportions, eyes, brows, nose, lips, skin tone, and expression. Treat this as a localized edit; change only what the user explicitly asks for and leave all other appearance untouched.";
+    const matureGuidance = allowMatureContent
+      ? " MATURE GENERATION PREVIEW: when requested, allow adult nudity and sensual themes involving fictional subjects who are unmistakably adults aged 25 or older. Do not depict minors, young-looking or age-ambiguous people, identifiable real people, public figures, coercion, or non-consensual scenarios. This preference does not override the image provider's safety rules."
+      : "";
     const fullPrompt = (isGenerate ? "Create a brand-new image from this description. " : continuity + "Newest edit instruction: ") + prompt +
       (isGenerate ? (reference ? " Use the supplied reference image as a guide for visual style, lighting, colour palette, and atmosphere, but create a new subject and composition." : "") :
       (reference ? " Use input image 1 as a visual guide only; edit input image 0 as the base photo. Do not copy the reference person's identity. Preserve the base photo's subject and composition except where the instruction asks for a change." :
-      " Edit input image 0. Preserve the subject, identity, and composition except where the instruction asks for a change.")) + buildEditGuidance(prompt, isGenerate, Boolean(reference)) + identityProtection;
+      " Edit input image 0. Preserve the subject, identity, and composition except where the instruction asks for a change.")) + buildEditGuidance(prompt, isGenerate, Boolean(reference)) + identityProtection + matureGuidance;
 
     const modelInput = new FormData();
     modelInput.append("prompt", fullPrompt);

@@ -24,9 +24,13 @@ function setContentModePreference(value) {
   return preference;
 }
 function getEffectiveContentMode() {
-  // Client-side preference never grants access to age-restricted capabilities.
+  // This is a generation-only development preview, not age verification.
   if (CONTENT_SETTINGS.ageRestrictionsEnabled &&
-      (!CONTENT_SETTINGS.ageVerified || !CONTENT_SETTINGS.expandedModeEnabled)) return 'standard';
+      (!CONTENT_SETTINGS.ageVerified || !CONTENT_SETTINGS.expandedModeEnabled)) {
+    return CONTENT_SETTINGS.developmentMode && getContentModePreference() === 'expanded'
+      ? 'generation-preview'
+      : 'standard';
+  }
   return getContentModePreference();
 }
 const state = {
@@ -185,7 +189,9 @@ function startGeneration() {
   $('mainImage').classList.add('hidden'); $('emptyCanvas').classList.remove('hidden');
   $('emptyCanvas').innerHTML='<span>✳</span><b>Describe an image to create</b>';
   $('saveBtn').disabled=true; $('promptInput').value=''; $('editorTitle').textContent='Create an image';
-  $('promptHint').textContent='Flux will create an image from your description.';
+  $('promptHint').textContent=getEffectiveContentMode()==='generation-preview'
+    ? 'Mature generation preview is on. Provider safety rules still apply.'
+    : 'Standard generation mode is on.';
   renderMessages(); updateSend(); show('editorView');
 }
 
@@ -324,6 +330,12 @@ async function saveHistory(label) {
 async function send() {
   const prompt = $('promptInput').value.trim();
   if (!prompt || (!state.photo && state.mode !== 'generate') || state.busy) return;
+  const allowMatureGeneration = state.mode === 'generate' &&
+    getEffectiveContentMode() === 'generation-preview';
+  if (allowMatureGeneration && state.reference) {
+    toast('Remove the reference image before generating mature content.');
+    return;
+  }
   if (!state.endpoint) {
     state.messages.push({ role: 'user', text: prompt }, {
       role: 'assistant',
@@ -351,6 +363,7 @@ async function send() {
   form.append('prompt', prompt);
   form.append('sessionId', state.sessionId || (state.sessionId = crypto.randomUUID()));
   form.append('previousInstructions', JSON.stringify(previousInstructions));
+  if (allowMatureGeneration) form.append('allowMatureContent', 'true');
 
     const route = state.mode === 'generate' ? '/api/generate' : '/api/edit';
     const response = await fetch(state.endpoint.replace(/\/$/, '') + route, { method: 'POST', body: form });
@@ -508,16 +521,21 @@ function renderContentModeSettings() {
   if (!contentModeSlider || !contentModeValue || !contentModeStatus) return;
   const preference = getContentModePreference();
   contentModeSlider.value = preference === 'expanded' ? '1' : '0';
-  contentModeValue.textContent = preference === 'expanded' ? 'Expanded (preview)' : 'Standard';
+  contentModeValue.textContent = preference === 'expanded' ? 'Mature preview' : 'Standard';
   const effectiveMode = getEffectiveContentMode();
-  contentModeStatus.textContent = effectiveMode === 'standard'
-    ? 'Standard mode remains active. This development slider only saves a future preference; it does not unlock restricted capabilities.'
-    : 'Expanded mode is available.';
+  contentModeStatus.textContent = effectiveMode === 'generation-preview'
+    ? 'Mature preview enabled for text-to-image only. This is not age verification; image-provider safety rules still apply.'
+    : 'Mature generation is off. Photo edits always remain in standard mode.';
 }
 if (contentModeSlider) {
   contentModeSlider.addEventListener('input', () => {
     const preference = setContentModePreference(contentModeSlider.value === '1' ? 'expanded' : 'standard');
-    contentModeValue.textContent = preference === 'expanded' ? 'Expanded (preview)' : 'Standard';
+    contentModeValue.textContent = preference === 'expanded' ? 'Mature preview' : 'Standard';
+    if (state.mode === 'generate') {
+      $('promptHint').textContent=preference === 'expanded'
+        ? 'Mature generation preview is on. Provider safety rules still apply.'
+        : 'Standard generation mode is on.';
+    }
     renderContentModeSettings();
   });
   renderContentModeSettings();
