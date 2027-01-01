@@ -20,6 +20,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -58,6 +60,79 @@ public class MnnLocalPlugin extends Plugin {
     private volatile boolean nativeAvailable = false;
     private volatile boolean generationCancelled = false;
 
+    private volatile int lastGenerationProgress = -1;
+
+    private File crashReportFile() {
+        return new File(getContext().getFilesDir(), "flux-crash-report.txt");
+    }
+
+    private File generationCheckpointFile() {
+        return new File(getContext().getFilesDir(), "flux-generation-active.json");
+    }
+
+    private void installJavaCrashHandler() {
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try {
+                File report = crashReportFile();
+                try (FileOutputStream stream = new FileOutputStream(report, true);
+                     PrintWriter writer = new PrintWriter(new OutputStreamWriter(stream, StandardCharsets.UTF_8))) {
+                    writer.println("\n=== FLUX JAVA CRASH ===");
+                    writer.println("Time: " + new java.util.Date());
+                    writer.println("Thread: " + thread.getName());
+                    writer.println("Device: " + Build.MANUFACTURER + " " + Build.MODEL);
+                    writer.println("Android: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")");
+                    Runtime runtime = Runtime.getRuntime();
+                    writer.println("Memory: free=" + runtime.freeMemory() + " total=" + runtime.totalMemory() + " max=" + runtime.maxMemory());
+                    writer.println("Last local generation progress: " + lastGenerationProgress + "%");
+                    writer.println("Exception:");
+                    error.printStackTrace(writer);
+                    writer.flush();
+                    stream.getFD().sync();
+                }
+            } catch (Throwable ignored) { }
+            if (previous != null) previous.uncaughtException(thread, error);
+            else {
+                android.os.Process.killProcess(android.os.Process.myPid());
+                System.exit(10);
+            }
+        });
+    }
+
+    private void writeGenerationCheckpoint(int progress) {
+        lastGenerationProgress = progress;
+        File target = generationCheckpointFile();
+        File temporary = new File(target.getParentFile(), target.getName() + ".tmp");
+        try {
+            Runtime runtime = Runtime.getRuntime();
+            JSONObject checkpoint = new JSONObject();
+            checkpoint.put("time", System.currentTimeMillis());
+            checkpoint.put("progress", progress);
+            checkpoint.put("device", Build.MANUFACTURER + " " + Build.MODEL);
+            checkpoint.put("android", Build.VERSION.RELEASE);
+            checkpoint.put("freeMemoryBytes", runtime.freeMemory());
+            checkpoint.put("totalMemoryBytes", runtime.totalMemory());
+            checkpoint.put("maxMemoryBytes", runtime.maxMemory());
+            byte[] bytes = checkpoint.toString().getBytes(StandardCharsets.UTF_8);
+            try (FileOutputStream output = new FileOutputStream(temporary)) {
+                output.write(bytes);
+                output.getFD().sync();
+            }
+            if (target.exists() && !target.delete()) throw new IOException("Could not update generation checkpoint.");
+            if (!temporary.renameTo(target)) throw new IOException("Could not save generation checkpoint.");
+        } catch (Exception error) {
+            android.util.Log.w("FluxMnn", "Could not save generation checkpoint", error);
+        }
+    }
+
+    private void clearGenerationCheckpoint() {
+        File checkpoint = generationCheckpointFile();
+        if (checkpoint.exists() && !checkpoint.delete()) {
+            android.util.Log.w("FluxMnn", "Could not clear generation checkpoint");
+        }
+        lastGenerationProgress = -1;
+    }
+
     private File modelDirectory() {
         return new File(getContext().getFilesDir(), "models/" + MODEL_ID);
     }
@@ -65,11 +140,13 @@ public class MnnLocalPlugin extends Plugin {
     @Override
     public void load() {
         super.load();
+        installJavaCrashHandler();
         for (String abi : Build.SUPPORTED_ABIS) {
             if ("arm64-v8a".equals(abi)) {
                 try {
                     System.loadLibrary("flux_mnn");
                     nativeAvailable = true;
+                    installNativeCrashHandler(crashReportFile().getAbsolutePath());
                 } catch (UnsatisfiedLinkError error) {
                     android.util.Log.e("FluxMnn", "Could not load local inference library", error);
                 }
