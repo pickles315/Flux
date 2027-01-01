@@ -1,6 +1,10 @@
-*** Begin Patch
-*** Update File: transformers/diffusion/engine/src/stable_diffusion.cpp
-@@
+diff --git a/transformers/diffusion/engine/src/stable_diffusion.cpp b/transformers/diffusion/engine/src/stable_diffusion.cpp
+--- a/transformers/diffusion/engine/src/stable_diffusion.cpp
++++ b/transformers/diffusion/engine/src/stable_diffusion.cpp
+@@ -110,12 +110,9 @@ bool StableDiffusion::load() {
+         mModules[1].reset(Module::load(
+                                        {"sample", "timestep", "encoder_hidden_states"}, {"out_sample"}, model_path.c_str(), runtime_manager_, &module_config));
+     }
 -    // load vae_decoder model
 -    {
 -        std::string model_path = mModelPath + "/vae_decoder.mnn";
@@ -11,8 +15,9 @@
 +    // In memory-saving mode, defer loading the VAE decoder until after UNet
 +    // inference. Keeping its weights resident during the first UNet forward
 +    // needlessly increases peak memory on mobile devices.
-@@
- VARP StableDiffusion::vae_decoder(VARP latent) {
+     
+     // tokenizer loading
+@@ -298,6 +295,18 @@ VARP StableDiffusion::vae_decoder(VARP latent) {
      if(mMemoryMode != 1) {
          mModules[1].reset();
      }
@@ -28,4 +33,3 @@
 +        }
 +    }
      latent = latent * _Const(1 / 0.18215);
-*** End Patch
