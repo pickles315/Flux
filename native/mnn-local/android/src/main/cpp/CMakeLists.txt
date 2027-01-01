@@ -37,7 +37,7 @@ file(READ "${MNN_STABLE_DIFFUSION_SOURCE}" MNN_STABLE_DIFFUSION_CONTENT)
 set(MNN_VAE_LOAD_BLOCK [=[    // load vae_decoder model
     {
         std::string model_path = mModelPath + "/vae_decoder.mnn";
-        // MNN_PRINT("Load %s\\n", model_path.c_str());
+        // MNN_PRINT("Load %s\n", model_path.c_str());
         mModules[2].reset(Module::load(
                                        {"latent_sample"}, {"sample"}, model_path.c_str(), runtime_manager_, &module_config));
     }]=])
@@ -61,7 +61,7 @@ if(NOT MNN_VAE_BLOCK_INDEX EQUAL -1)
         mModules[2].reset(Module::load(
             {"latent_sample"}, {"sample"}, model_path.c_str(), runtime_manager_, &module_config));
         if (!mModules[2]) {
-            MNN_ERROR("Failed to load VAE decoder model: %s\\n", model_path.c_str());
+            MNN_ERROR("Failed to load VAE decoder model: %s\n", model_path.c_str());
             return {};
         }
     }]=])
