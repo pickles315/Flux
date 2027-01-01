@@ -1,0 +1,31 @@
+*** Begin Patch
+*** Update File: transformers/diffusion/engine/src/stable_diffusion.cpp
+@@
+-    // load vae_decoder model
+-    {
+-        std::string model_path = mModelPath + "/vae_decoder.mnn";
+-        // MNN_PRINT("Load %s\n", model_path.c_str());
+-        mModules[2].reset(Module::load(
+-                                       {"latent_sample"}, {"sample"}, model_path.c_str(), runtime_manager_, &module_config));
+-    }
++    // In memory-saving mode, defer loading the VAE decoder until after UNet
++    // inference. Keeping its weights resident during the first UNet forward
++    // needlessly increases peak memory on mobile devices.
+@@
+ VARP StableDiffusion::vae_decoder(VARP latent) {
+     if(mMemoryMode != 1) {
+         mModules[1].reset();
+     }
++    if (!mModules[2]) {
++        Module::Config module_config;
++        module_config.shapeMutable = false;
++        std::string model_path = mModelPath + "/vae_decoder.mnn";
++        mModules[2].reset(Module::load(
++            {"latent_sample"}, {"sample"}, model_path.c_str(), runtime_manager_, &module_config));
++        if (!mModules[2]) {
++            MNN_ERROR("Failed to load VAE decoder model: %s\n", model_path.c_str());
++            return {};
++        }
++    }
+     latent = latent * _Const(1 / 0.18215);
+*** End Patch
