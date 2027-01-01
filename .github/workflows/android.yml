@@ -22,8 +22,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Cache Android and native build outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            android/.gradle
+            android/.cxx
+          key: ${{ runner.os }}-flux-android-${{ hashFiles('package-lock.json', 'native/mnn-local/android/build.gradle', 'native/mnn-local/android/src/main/cpp/CMakeLists.txt') }}-${{ hashFiles('native/mnn-local/android/src/main/cpp/**') }}
+          restore-keys: |
+            ${{ runner.os }}-flux-android-${{ hashFiles('package-lock.json', 'native/mnn-local/android/build.gradle', 'native/mnn-local/android/src/main/cpp/CMakeLists.txt') }}-
+            ${{ runner.os }}-flux-android-
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Build web app
         run: npm run build
       - name: Create Android project
@@ -35,7 +47,7 @@ jobs:
           sed -i '/defaultConfig {/a\        ndk { abiFilters "arm64-v8a" }' android/app/build.gradle
       - name: Build debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: chmod +x gradlew && ./gradlew assembleDebug --build-cache --parallel
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
