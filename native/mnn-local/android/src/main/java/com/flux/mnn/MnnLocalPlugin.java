@@ -1,6 +1,10 @@
 package com.flux.mnn;
 
 import android.os.Build;
+import android.os.Environment;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.provider.MediaStore;
 import android.os.Debug;
 import android.os.StatFs;
 import android.util.Base64;
@@ -616,6 +620,72 @@ public class MnnLocalPlugin extends Plugin {
             call.resolve(result);
         } catch (Exception error) {
             call.reject("Could not read the saved crash report: " +
+                (error.getMessage() == null ? "unknown error" : error.getMessage()));
+        }
+    }
+
+    @PluginMethod
+    public void exportCrashReport(PluginCall call) {
+        try {
+            File reportFile = crashReportFile();
+            File checkpointFile = generationCheckpointFile();
+            StringBuilder report = new StringBuilder();
+            if (reportFile.isFile() && reportFile.length() > 0 && reportFile.length() < 512 * 1024) {
+                try (FileInputStream input = new FileInputStream(reportFile)) {
+                    byte[] bytes = new byte[(int) reportFile.length()];
+                    int offset = 0;
+                    while (offset < bytes.length) {
+                        int count = input.read(bytes, offset, bytes.length - offset);
+                        if (count < 0) break;
+                        offset += count;
+                    }
+                    report.append(new String(bytes, 0, offset, StandardCharsets.UTF_8));
+                }
+            }
+            if (checkpointFile.isFile()) {
+                try (FileInputStream input = new FileInputStream(checkpointFile)) {
+                    byte[] bytes = new byte[(int) Math.min(checkpointFile.length(), 16 * 1024)];
+                    int count = input.read(bytes);
+                    if (count > 0) {
+                        JSONObject checkpoint = new JSONObject(new String(bytes, 0, count, StandardCharsets.UTF_8));
+                        report.append("\n\n=== LOCAL GENERATION WAS INTERRUPTED ===\n");
+                        report.append("Last recorded progress: ").append(checkpoint.optInt("progress", 0)).append("%\n");
+                        report.append("Checkpoint time: ").append(new java.util.Date(checkpoint.optLong("time"))).append("\n");
+                        report.append("Device: ").append(checkpoint.optString("device", Build.MODEL)).append("\n");
+                        report.append("Android: ").append(checkpoint.optString("android", Build.VERSION.RELEASE)).append("\n");
+                        report.append("Memory at last checkpoint: free=").append(checkpoint.optLong("freeMemoryBytes"))
+                            .append(" total=").append(checkpoint.optLong("totalMemoryBytes"))
+                            .append(" max=").append(checkpoint.optLong("maxMemoryBytes")).append(" bytes\n");
+                        report.append("Native heap at last checkpoint: allocated=").append(checkpoint.optLong("nativeHeapAllocatedBytes"))
+                            .append(" free=").append(checkpoint.optLong("nativeHeapFreeBytes"))
+                            .append(" size=").append(checkpoint.optLong("nativeHeapSizeBytes")).append(" bytes\n");
+                        report.append("Android may have terminated Flux during local inference; the checkpoint cannot prove the exact cause.\n");
+                    }
+                }
+            }
+            if (report.length() == 0) throw new IOException("There is no saved crash report to export.");
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME, "Flux-crash-report.txt");
+            values.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
+            values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            values.put(MediaStore.Downloads.IS_PENDING, 1);
+            Uri uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new IOException("Android could not create the report in Downloads.");
+            try (java.io.OutputStream output = getContext().getContentResolver().openOutputStream(uri)) {
+                if (output == null) throw new IOException("Android could not open the report in Downloads.");
+                output.write(report.toString().getBytes(StandardCharsets.UTF_8));
+                output.flush();
+            }
+            ContentValues ready = new ContentValues();
+            ready.put(MediaStore.Downloads.IS_PENDING, 0);
+            getContext().getContentResolver().update(uri, ready, null, null);
+            JSObject result = new JSObject();
+            result.put("saved", true);
+            result.put("uri", uri.toString());
+            result.put("fileName", "Flux-crash-report.txt");
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not export the crash report: " +
                 (error.getMessage() == null ? "unknown error" : error.getMessage()));
         }
     }
