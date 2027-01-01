@@ -29,24 +29,53 @@ if(NOT mnn_POPULATED)
     FetchContent_Populate(mnn)
 endif()
 
-# Apply the mobile memory patch before MNN's diffusion sources are compiled.
-# The marker check keeps CMake reconfiguration safe when .cxx is reused.
+# Defer the VAE decoder until it is needed. This avoids keeping its model
+# resident during the first (memory-intensive) UNet forward on mobile.
 set(MNN_STABLE_DIFFUSION_SOURCE
     "${mnn_SOURCE_DIR}/transformers/diffusion/engine/src/stable_diffusion.cpp")
 file(READ "${MNN_STABLE_DIFFUSION_SOURCE}" MNN_STABLE_DIFFUSION_CONTENT)
-string(FIND "${MNN_STABLE_DIFFUSION_CONTENT}"
-    "Defer loading the VAE decoder until after UNet" MNN_MOBILE_VAE_PATCHED)
-if(MNN_MOBILE_VAE_PATCHED EQUAL -1)
-    execute_process(
-        COMMAND git apply --whitespace=nowarn
-            "${CMAKE_CURRENT_SOURCE_DIR}/patches/defer-mobile-vae.patch"
-        WORKING_DIRECTORY "${mnn_SOURCE_DIR}"
-        RESULT_VARIABLE MNN_PATCH_RESULT
-        OUTPUT_VARIABLE MNN_PATCH_OUTPUT
-        ERROR_VARIABLE MNN_PATCH_ERROR
-    )
-    if(NOT MNN_PATCH_RESULT EQUAL 0)
-        message(FATAL_ERROR "Could not apply Flux mobile MNN patch: ${MNN_PATCH_ERROR}")
+set(MNN_VAE_LOAD_BLOCK [=[    // load vae_decoder model
+    {
+        std::string model_path = mModelPath + "/vae_decoder.mnn";
+        // MNN_PRINT("Load %s\\n", model_path.c_str());
+        mModules[2].reset(Module::load(
+                                       {"latent_sample"}, {"sample"}, model_path.c_str(), runtime_manager_, &module_config));
+    }]=])
+set(MNN_VAE_LOAD_DEFERRED [=[    // Deferred on mobile: load the VAE only after UNet inference.]=])
+string(FIND "${MNN_STABLE_DIFFUSION_CONTENT}" "${MNN_VAE_LOAD_BLOCK}" MNN_VAE_BLOCK_INDEX)
+if(NOT MNN_VAE_BLOCK_INDEX EQUAL -1)
+    string(REPLACE "${MNN_VAE_LOAD_BLOCK}" "${MNN_VAE_LOAD_DEFERRED}"
+        MNN_STABLE_DIFFUSION_CONTENT "${MNN_STABLE_DIFFUSION_CONTENT}")
+    set(MNN_VAE_DECODE_ANCHOR [=[VARP StableDiffusion::vae_decoder(VARP latent) {
+    if(mMemoryMode != 1) {
+        mModules[1].reset();
+    }]=])
+    set(MNN_VAE_DECODE_REPLACEMENT [=[VARP StableDiffusion::vae_decoder(VARP latent) {
+    if(mMemoryMode != 1) {
+        mModules[1].reset();
+    }
+    if (!mModules[2]) {
+        Module::Config module_config;
+        module_config.shapeMutable = false;
+        std::string model_path = mModelPath + "/vae_decoder.mnn";
+        mModules[2].reset(Module::load(
+            {"latent_sample"}, {"sample"}, model_path.c_str(), runtime_manager_, &module_config));
+        if (!mModules[2]) {
+            MNN_ERROR("Failed to load VAE decoder model: %s\\n", model_path.c_str());
+            return {};
+        }
+    }]=])
+    string(FIND "${MNN_STABLE_DIFFUSION_CONTENT}" "${MNN_VAE_DECODE_ANCHOR}" MNN_VAE_DECODE_INDEX)
+    if(MNN_VAE_DECODE_INDEX EQUAL -1)
+        message(FATAL_ERROR "Could not locate MNN VAE decoder insertion point")
+    endif()
+    string(REPLACE "${MNN_VAE_DECODE_ANCHOR}" "${MNN_VAE_DECODE_REPLACEMENT}"
+        MNN_STABLE_DIFFUSION_CONTENT "${MNN_STABLE_DIFFUSION_CONTENT}")
+    file(WRITE "${MNN_STABLE_DIFFUSION_SOURCE}" "${MNN_STABLE_DIFFUSION_CONTENT}")
+else()
+    string(FIND "${MNN_STABLE_DIFFUSION_CONTENT}" "Deferred on mobile: load the VAE" MNN_VAE_ALREADY_PATCHED)
+    if(MNN_VAE_ALREADY_PATCHED EQUAL -1)
+        message(FATAL_ERROR "MNN VAE load block changed; refusing an unsafe partial patch")
     endif()
 endif()
 
