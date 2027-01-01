@@ -243,6 +243,7 @@ public class MnnLocalPlugin extends Plugin {
             return;
         }
 
+        writeGenerationCheckpoint(0);
         executor.execute(() -> {
             File output = new File(getContext().getCacheDir(), "flux-local-" + System.nanoTime() + ".png");
             generationCancelled = false;
@@ -268,8 +269,10 @@ public class MnnLocalPlugin extends Plugin {
                 result.put("height", 512);
                 result.put("steps", steps);
                 result.put("backend", backend == 1 ? "OpenCL" : "CPU");
+                clearGenerationCheckpoint();
                 call.resolve(result);
             } catch (Exception error) {
+                clearGenerationCheckpoint();
                 call.reject(error.getMessage() == null ? "Local image generation failed." : error.getMessage());
             } finally {
                 if (output.exists() && !output.delete()) {
@@ -287,6 +290,7 @@ public class MnnLocalPlugin extends Plugin {
     }
 
     private void onNativeProgress(int progress) {
+        writeGenerationCheckpoint(progress);
         JSObject event = new JSObject();
         event.put("progress", Math.max(0, Math.min(100, progress)));
         notifyListeners("generationProgress", event);
@@ -559,6 +563,65 @@ public class MnnLocalPlugin extends Plugin {
         }
     }
 
+
+    @PluginMethod
+    public void getPendingCrashReport(PluginCall call) {
+        try {
+            File reportFile = crashReportFile();
+            File checkpointFile = generationCheckpointFile();
+            StringBuilder report = new StringBuilder();
+            if (reportFile.isFile() && reportFile.length() > 0 && reportFile.length() < 512 * 1024) {
+                try (FileInputStream input = new FileInputStream(reportFile)) {
+                    byte[] bytes = new byte[(int) reportFile.length()];
+                    int offset = 0;
+                    while (offset < bytes.length) {
+                        int count = input.read(bytes, offset, bytes.length - offset);
+                        if (count < 0) break;
+                        offset += count;
+                    }
+                    report.append(new String(bytes, 0, offset, StandardCharsets.UTF_8));
+                }
+            }
+            if (checkpointFile.isFile()) {
+                try (FileInputStream input = new FileInputStream(checkpointFile)) {
+                    byte[] bytes = new byte[(int) Math.min(checkpointFile.length(), 16 * 1024)];
+                    int count = input.read(bytes);
+                    if (count > 0) {
+                        JSONObject checkpoint = new JSONObject(new String(bytes, 0, count, StandardCharsets.UTF_8));
+                        report.append("\n\n=== LOCAL GENERATION WAS INTERRUPTED ===\n");
+                        report.append("Last recorded progress: ").append(checkpoint.optInt("progress", 0)).append("%\n");
+                        report.append("Checkpoint time: ").append(new java.util.Date(checkpoint.optLong("time"))).append("\n");
+                        report.append("Device: ").append(checkpoint.optString("device", Build.MODEL)).append("\n");
+                        report.append("Android: ").append(checkpoint.optString("android", Build.VERSION.RELEASE)).append("\n");
+                        report.append("Memory at last checkpoint: free=")
+                            .append(checkpoint.optLong("freeMemoryBytes")).append(" total=")
+                            .append(checkpoint.optLong("totalMemoryBytes")).append(" max=")
+                            .append(checkpoint.optLong("maxMemoryBytes")).append(" bytes\n");
+                        report.append("Android may have terminated Flux during local inference (for example, due to memory pressure). The checkpoint cannot prove the exact cause.\n");
+                    }
+                }
+            }
+            JSObject result = new JSObject();
+            result.put("available", report.length() > 0);
+            result.put("report", report.toString());
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not read the saved crash report: " +
+                (error.getMessage() == null ? "unknown error" : error.getMessage()));
+        }
+    }
+
+    @PluginMethod
+    public void clearCrashReport(PluginCall call) {
+        File report = crashReportFile();
+        File checkpoint = generationCheckpointFile();
+        boolean cleared = (!report.exists() || report.delete()) &&
+                          (!checkpoint.exists() || checkpoint.delete());
+        if (cleared) call.resolve();
+        else call.reject("Could not clear the saved crash report.");
+    }
+
+    private native void installNativeCrashHandler(String reportPath);
     private native int generateNative(String modelDirectory, String prompt, String outputPath, int steps, int seed);
     private native void cancelNative();
 }
