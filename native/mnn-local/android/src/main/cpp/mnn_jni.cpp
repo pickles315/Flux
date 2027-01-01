@@ -51,15 +51,16 @@ Java_com_flux_mnn_MnnLocalPlugin_generateNative(
         const auto prompt = fromJava(env, promptValue);
         const auto outputPath = fromJava(env, outputPathValue);
 
+        const auto backendAvailable = [](MNNForwardType type) {
+            MNN::ScheduleConfig schedule;
+            schedule.type = type;
+            const auto runtimes = MNN::Interpreter::createRuntime({schedule});
+            return runtimes.first.find(type) != runtimes.first.end();
+        };
         auto backend = MNN_FORWARD_OPENCL;
-        MNN::ScheduleConfig schedule;
-        schedule.type = backend;
-        auto available = MNN::Interpreter::createRuntime({schedule});
-        if (available.first.find(backend) == available.first.end()) {
+        if (!backendAvailable(backend)) {
             backend = MNN_FORWARD_CPU;
-            schedule.type = backend;
-            available = MNN::Interpreter::createRuntime({schedule});
-            if (available.first.find(backend) == available.first.end()) {
+            if (!backendAvailable(backend)) {
                 throw std::runtime_error("Neither OpenCL nor CPU inference is available");
             }
         }
