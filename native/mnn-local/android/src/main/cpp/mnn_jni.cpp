@@ -4,9 +4,98 @@
 #include <diffusion/stable_diffusion.hpp>
 
 #include <atomic>
+#include <csignal>
+#include <cstdint>
+#include <fcntl.h>
+#include <limits.h>
+#include <unistd.h>
 #include <memory>
 #include <stdexcept>
 #include <string>
+
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+
+namespace {
+char crashReportPath[PATH_MAX] = {};
+struct sigaction previousCrashActions[NSIG];
+
+void writeSignalNumber(int fd, const char* label, int value) {
+    char buffer[32];
+    int length = 0;
+    if (value < 0) {
+        buffer[length++] = '-';
+        value = -value;
+    }
+    char digits[16];
+    int count = 0;
+    do {
+        digits[count++] = static_cast<char>('0' + (value % 10));
+        value /= 10;
+    } while (value > 0 && count < 15);
+    while (count > 0) buffer[length++] = digits[--count];
+    write(fd, label, __builtin_strlen(label));
+    write(fd, buffer, static_cast<size_t>(length));
+    write(fd, "\n", 1);
+}
+
+void writeSignalAddress(int fd, const void* address) {
+    static const char hex[] = "0123456789abcdef";
+    uintptr_t value = reinterpret_cast<uintptr_t>(address);
+    char buffer[2 * sizeof(uintptr_t)];
+    for (int i = static_cast<int>(sizeof(uintptr_t) * 2) - 1; i >= 0; --i) {
+        buffer[i] = hex[value & 0xf];
+        value >>= 4;
+    }
+    write(fd, "fault_address=0x", 15);
+    write(fd, buffer, sizeof(buffer));
+    write(fd, "\n", 1);
+}
+
+void fluxNativeCrashSignalHandler(int signalNumber, siginfo_t* info, void* context) {
+    if (crashReportPath[0] != '\0') {
+        int fd = open(crashReportPath, O_WRONLY | O_CREAT | O_APPEND, 0600);
+        if (fd >= 0) {
+            write(fd, "\n=== FLUX NATIVE CRASH ===\n", 27);
+            writeSignalNumber(fd, "signal=", signalNumber);
+            if (info != nullptr) {
+                writeSignalNumber(fd, "signal_code=", info->si_code);
+                writeSignalAddress(fd, info->si_addr);
+            }
+            write(fd, "Native crash captured before Android's crash handler.\n", 53);
+            close(fd);
+        }
+    }
+
+    const struct sigaction previous = previousCrashActions[signalNumber];
+    if ((previous.sa_flags & SA_SIGINFO) != 0 && previous.sa_sigaction != nullptr) {
+        previous.sa_sigaction(signalNumber, info, context);
+        return;
+    }
+    if (previous.sa_handler != SIG_DFL && previous.sa_handler != SIG_IGN &&
+        previous.sa_handler != nullptr) {
+        previous.sa_handler(signalNumber);
+        return;
+    }
+
+    struct sigaction defaultAction;
+    sigemptyset(&defaultAction.sa_mask);
+    defaultAction.sa_handler = SIG_DFL;
+    defaultAction.sa_flags = 0;
+    sigaction(signalNumber, &defaultAction, nullptr);
+    kill(getpid(), signalNumber);
+}
+
+void installSignalHandler(int signalNumber) {
+    struct sigaction action;
+    sigemptyset(&action.sa_mask);
+    action.sa_sigaction = fluxNativeCrashSignalHandler;
+    action.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    sigaction(signalNumber, &action, &previousCrashActions[signalNumber]);
+}
+}
 
 namespace {
 std::atomic<bool> cancelled{false};
@@ -24,6 +113,27 @@ void throwJava(JNIEnv* env, const char* message) {
     jclass exception = env->FindClass("java/lang/IllegalStateException");
     if (exception != nullptr) env->ThrowNew(exception, message);
 }
+}
+
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_flux_mnn_MnnLocalPlugin_installNativeCrashHandler(
+    JNIEnv* env, jobject, jstring reportPath
+) {
+    if (reportPath == nullptr) return;
+    const char* path = env->GetStringUTFChars(reportPath, nullptr);
+    if (path == nullptr) return;
+    size_t index = 0;
+    while (path[index] != '\0' && index < sizeof(crashReportPath) - 1) {
+        crashReportPath[index] = path[index];
+        ++index;
+    }
+    crashReportPath[index] = '\0';
+    env->ReleaseStringUTFChars(reportPath, path);
+    installSignalHandler(SIGSEGV);
+    installSignalHandler(SIGABRT);
+    installSignalHandler(SIGBUS);
+    installSignalHandler(SIGFPE);
 }
 
 extern "C" JNIEXPORT void JNICALL
