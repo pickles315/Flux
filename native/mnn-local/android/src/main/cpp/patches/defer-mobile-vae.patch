@@ -1,7 +1,7 @@
 diff --git a/transformers/diffusion/engine/src/stable_diffusion.cpp b/transformers/diffusion/engine/src/stable_diffusion.cpp
 --- a/transformers/diffusion/engine/src/stable_diffusion.cpp
 +++ b/transformers/diffusion/engine/src/stable_diffusion.cpp
-@@ -110,12 +110,9 @@ bool StableDiffusion::load() {
+@@ -110,12 +110,8 @@
          mModules[1].reset(Module::load(
                                         {"sample", "timestep", "encoder_hidden_states"}, {"out_sample"}, model_path.c_str(), runtime_manager_, &module_config));
      }
@@ -17,7 +17,11 @@ diff --git a/transformers/diffusion/engine/src/stable_diffusion.cpp b/transforme
 +    // needlessly increases peak memory on mobile devices.
      
      // tokenizer loading
-@@ -298,6 +295,18 @@ VARP StableDiffusion::vae_decoder(VARP latent) {
+@@ -298,7 +294,19 @@
+     return plms;
+ }
+ 
+ VARP StableDiffusion::vae_decoder(VARP latent) {
      if(mMemoryMode != 1) {
          mModules[1].reset();
      }
