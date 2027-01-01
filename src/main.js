@@ -684,6 +684,49 @@ if (Capacitor.isNativePlatform()) {
   });
   refreshLocalModelStatus();
 }
+
+async function showPendingCrashReport() {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    const result = await LocalMnn.getPendingCrashReport();
+    if (!result.available || !result.report) return;
+    const report = String(result.report).slice(0, 24000);
+    const accepted = window.confirm(
+      'Flux saved a crash report from its previous session. Would you like to share it so the local-model crash can be diagnosed? The report contains technical device, memory, and error details, not your photos or prompts.'
+    );
+    if (!accepted) return;
+
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'Flux crash report', text: report });
+        await LocalMnn.clearCrashReport();
+        toast('Crash report shared. Thank you!');
+        return;
+      } catch (shareError) {
+        if (shareError && shareError.name === 'AbortError') return;
+      }
+    }
+
+    const field = document.createElement('textarea');
+    field.value = report;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand('copy');
+    field.remove();
+    if (copied) {
+      await LocalMnn.clearCrashReport();
+      window.alert('Crash report copied. Paste it into your ChatGPT conversation so we can inspect it.');
+    } else {
+      window.alert('Flux saved the crash report but could not copy it. It will ask again the next time you open Flux.');
+    }
+  } catch (error) {
+    console.warn('Could not check for a saved Flux crash report', error);
+  }
+}
+
 $('testEndpoint').onclick = async () => {
   const endpoint = DEFAULT_ENDPOINT;
   const status = $('endpointStatus');
@@ -708,4 +751,4 @@ $('clearLibrary').onclick = async () => { try { await clearLibrary(); } catch (e
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = () => show('homeView'));
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => show(b.dataset.nav));
 if (Capacitor.isNativePlatform()) document.body.classList.add('native-app');
-show('homeView'); loadHistory(); loadTemplates();
+show('homeView'); loadHistory(); loadTemplates(); showPendingCrashReport();
