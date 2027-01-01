@@ -72,6 +72,8 @@ Before public release, integrate an age-assurance provider and appropriate conse
 
 The Android local runtime is built from the pinned MNN 3.6.2 source archive with OpenCL enabled. Its native library is arm64-only. If OpenCL is unavailable, MNN uses CPU inference, which may be substantially slower; if neither backend can initialize, generation fails visibly and never falls back to Cloudflare. The model download requires an internet connection and several GB of free storage. Model weights are hosted by [SDAI MNN model archives](https://huggingface.co/moroz-ellmsha/sdai-mnn-model-archives); see the downloaded `LICENSE` and `NOTICE.md` files for model attribution and terms.
 
+The Android app also keeps a private crash report for unexpected failures during local inference. It records native crash signals when available, Java exception traces, the last generation-progress checkpoint, and Java/native heap measurements. If Android kills the process without delivering a crash signal (for example, under memory pressure), Flux detects the unfinished generation on the next launch and reports the last saved checkpoint. The report is offered to the user through the Android share sheet or copied for manual sharing; it does not include prompts or photos.
+
 ## AI model and free allowance
 
 The Worker uses Cloudflare Workers AI with `@cf/black-forest-labs/flux-2-klein-4b`. It supports image editing and up to four input images. Flux resizes uploaded images so the model's reference inputs remain below 512 × 512 pixels.
