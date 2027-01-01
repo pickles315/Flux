@@ -1,6 +1,7 @@
 package com.flux.mnn;
 
 import android.os.Build;
+import android.os.Debug;
 import android.os.StatFs;
 import android.util.Base64;
 
@@ -83,7 +84,8 @@ public class MnnLocalPlugin extends Plugin {
                     writer.println("Device: " + Build.MANUFACTURER + " " + Build.MODEL);
                     writer.println("Android: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")");
                     Runtime runtime = Runtime.getRuntime();
-                    writer.println("Memory: free=" + runtime.freeMemory() + " total=" + runtime.totalMemory() + " max=" + runtime.maxMemory());
+                    writer.println("Java memory: free=" + runtime.freeMemory() + " total=" + runtime.totalMemory() + " max=" + runtime.maxMemory());
+                    writer.println("Native heap: allocated=" + Debug.getNativeHeapAllocatedSize() + " free=" + Debug.getNativeHeapFreeSize() + " size=" + Debug.getNativeHeapSize());
                     writer.println("Last local generation progress: " + lastGenerationProgress + "%");
                     writer.println("Exception:");
                     error.printStackTrace(writer);
@@ -113,6 +115,9 @@ public class MnnLocalPlugin extends Plugin {
             checkpoint.put("freeMemoryBytes", runtime.freeMemory());
             checkpoint.put("totalMemoryBytes", runtime.totalMemory());
             checkpoint.put("maxMemoryBytes", runtime.maxMemory());
+            checkpoint.put("nativeHeapAllocatedBytes", Debug.getNativeHeapAllocatedSize());
+            checkpoint.put("nativeHeapFreeBytes", Debug.getNativeHeapFreeSize());
+            checkpoint.put("nativeHeapSizeBytes", Debug.getNativeHeapSize());
             byte[] bytes = checkpoint.toString().getBytes(StandardCharsets.UTF_8);
             try (FileOutputStream output = new FileOutputStream(temporary)) {
                 output.write(bytes);
@@ -597,6 +602,10 @@ public class MnnLocalPlugin extends Plugin {
                             .append(checkpoint.optLong("freeMemoryBytes")).append(" total=")
                             .append(checkpoint.optLong("totalMemoryBytes")).append(" max=")
                             .append(checkpoint.optLong("maxMemoryBytes")).append(" bytes\n");
+                        report.append("Native heap at last checkpoint: allocated=")
+                            .append(checkpoint.optLong("nativeHeapAllocatedBytes")).append(" free=")
+                            .append(checkpoint.optLong("nativeHeapFreeBytes")).append(" size=")
+                            .append(checkpoint.optLong("nativeHeapSizeBytes")).append(" bytes\n");
                         report.append("Android may have terminated Flux during local inference (for example, due to memory pressure). The checkpoint cannot prove the exact cause.\n");
                     }
                 }
