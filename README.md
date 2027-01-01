@@ -58,9 +58,13 @@ The previous desktop operating-system development studio direction is retired. T
 - [ ] Signed release APK and versioned GitHub Releases.
 - [ ] Privacy policy and third-party processing disclosure.
 
-## On-device generation and age verification
+## Private PC image model and age verification
 
-Settings includes an on-device text-to-image option for arm64 Android. Standard generation and all photo edits continue to use the Cloudflare Worker; selecting the on-device option never sends its prompt to the Worker. The first use asks permission to download a roughly 1.15 GB Stable Diffusion 1.5 model, verifies the bundle manifest and file checksums, then runs 512 × 512 generation through MNN using OpenCL when available and CPU otherwise. The model is stored in app-private storage and can be removed in Settings. The model license is CreativeML OpenRAIL-M and its restrictions apply; this is not age verification or access control. The native inference path still requires validation on a physical device, including the Samsung Galaxy Note10+ 5G.
+Standard generation and edits continue to use the Cloudflare Worker. When expanded mode is selected, both edits and text-to-image requests go only to the configured private PC server. Flux first checks that the server is reachable and authenticated; it never falls back to Cloudflare for an expanded request. The phone and PC connect through Tailscale Serve, so the model API is not exposed as a public unauthenticated service. The server token is saved in the app's local storage. On first launch after updating, Flux removes the retired MNN model files from Android app storage.
+
+To install on Windows, copy the **contents** of `pc-model` into `E:\projects\vero\model`, install Git for Windows, Python 3.11, an NVIDIA driver, and Tailscale on the PC and phone, then sign both devices into the same Tailscale account. Run `install.bat` to create the virtual environment, download the pinned [OmniGen2 source](https://github.com/VectorSpaceLab/OmniGen2/tree/18e6f9d5271b517fcb32e999f10df943ae9b8f20) and model files into that folder, and generate a private server token. Run `launch.bat` and keep its window open. In Flux Settings, enter the HTTPS Tailscale Serve address printed by the launcher and the value from `server.token`, then test the connection. Closing the model server makes PC mode unavailable; expanded requests are not uploaded to Cloudflare. Check the upstream model card for the downloaded weights' license and usage terms.
+
+The configured model is the official [OmniGen2 image-editing model](https://github.com/VectorSpaceLab/OmniGen2), not a verified uncensored fine-tune. Its project documents about 17 GB of VRAM as the native requirement; sequential CPU offload lowers VRAM use below 3 GB but is significantly slower. This PC's RTX 2060 has 6 GB, so generation can be slow and is not expected to meet a one-minute target. The launcher uses 20 inference steps and a maximum 768-pixel side to limit resource use. Model weights are stored under `E:\projects\vero\model\OmniGen2-model`; allow ample disk space and keep the downloaded model's license and terms.
 
 The centralized `CONTENT_SETTINGS` flags in `src/main.js` are:
 - `ageRestrictionsEnabled: true` — keep age-gated capabilities restricted.
@@ -69,8 +73,6 @@ The centralized `CONTENT_SETTINGS` flags in `src/main.js` are:
 - `developmentMode: true` — show the temporary preference control.
 
 Before public release, integrate an age-assurance provider and appropriate consent safeguards. The app-side preference must never be treated as proof of age or authorization.
-
-The Android local runtime is built from the pinned MNN 3.6.2 source archive with OpenCL enabled. Its native library is arm64-only. If OpenCL is unavailable, MNN uses CPU inference, which may be substantially slower; if neither backend can initialize, generation fails visibly and never falls back to Cloudflare. The model download requires an internet connection and several GB of free storage. Model weights are hosted by [SDAI MNN model archives](https://huggingface.co/moroz-ellmsha/sdai-mnn-model-archives); see the downloaded `LICENSE` and `NOTICE.md` files for model attribution and terms.
 
 ## AI model and free allowance
 

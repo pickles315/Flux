@@ -1,14 +1,19 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
+import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Media } from '@capacitor-community/media';
 
 const $ = id => document.getElementById(id);
 const DEFAULT_ENDPOINT = 'https://flux-image-api.forma-cloud.workers.dev';
-const LocalMnn = registerPlugin('MnnLocal');
+const PC_ENDPOINT_KEY = 'flux-pc-model-endpoint';
+const PC_TOKEN_KEY = 'flux-pc-model-token';
+const LEGACY_MODEL_CLEANUP_KEY = 'flux-legacy-mnn-model-removed';
+const PC_ENDPOINT = localStorage.getItem(PC_ENDPOINT_KEY) || '';
+const PC_TOKEN = localStorage.getItem(PC_TOKEN_KEY) || '';
 
-// Centralized content-mode settings. The selector is a development preference
-// only: age-gated capabilities stay unavailable until a real verifier and
-// server-side enforcement are integrated before public release.
+// The selector is a development preference, not age verification. Age-gated
+// capabilities stay unavailable until a verifier and server-side enforcement
+// are integrated before public release.
 const CONTENT_SETTINGS = Object.freeze({
   ageRestrictionsEnabled: true,
   ageVerified: false,
@@ -25,11 +30,10 @@ function setContentModePreference(value) {
   return preference;
 }
 function getEffectiveContentMode() {
-  // This is a generation-only development preview, not age verification.
   if (CONTENT_SETTINGS.ageRestrictionsEnabled &&
       (!CONTENT_SETTINGS.ageVerified || !CONTENT_SETTINGS.expandedModeEnabled)) {
     return CONTENT_SETTINGS.developmentMode && getContentModePreference() === 'expanded'
-      ? 'generation-preview'
+      ? 'expanded-preview'
       : 'standard';
   }
   return getContentModePreference();
@@ -37,6 +41,7 @@ function getEffectiveContentMode() {
 const state = {
   photo: null, photoBlob: null, photoUrl: null, originalPhoto: null, originalPhotoBlob: null, reference: null, referenceBlob: null, referenceUrl: null,
   history: [], messages: [], versions: [], endpoint: DEFAULT_ENDPOINT,
+  pcEndpoint: PC_ENDPOINT, pcToken: PC_TOKEN,
   busy: false, sessionId: null, referenceForNextPhoto: false, mode: 'edit', templates: []
 };
 const views = ['homeView', 'editorView', 'historyView', 'settingsView'];
@@ -342,104 +347,109 @@ async function applyGeneratedImage(blob, prompt, { localOnly = false } = {}) {
   await saveHistory(prompt);
 }
 
-let modelDownloadPromise = null;
-async function refreshLocalModelStatus() {
-  const statusElement = $('contentModeStatus');
-  const downloadButton = $('downloadLocalModel');
-  const deleteButton = $('deleteLocalModel');
-  const cancelButton = $('cancelLocalDownload');
-  if (!statusElement || !downloadButton || !deleteButton) return null;
-  if (!Capacitor.isNativePlatform()) {
-    downloadButton.disabled = true;
-    statusElement.textContent = 'On-device generation is available in the arm64 Android app only.';
-    return null;
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not prepare an image for the PC model.'));
+    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+    reader.readAsDataURL(file);
+  });
+}
+
+function pcModelSettings() {
+  const endpoint = $('pcModelEndpoint')?.value.trim().replace(/\/+$/, '') || '';
+  const token = $('pcModelToken')?.value.trim() || '';
+  if (!endpoint || !token) throw new Error('Enter the PC server HTTPS address and token in Settings.');
+  let parsed;
+  try { parsed = new URL(endpoint); }
+  catch { throw new Error('Enter a valid PC server HTTPS address.'); }
+  if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) {
+    throw new Error('The PC server address must use HTTPS. Use its private Tailscale Serve URL.');
   }
+  if (!['localhost', '127.0.0.1'].includes(parsed.hostname) && !parsed.hostname.endsWith('.ts.net')) {
+    throw new Error('Use the private HTTPS address provided by Tailscale Serve.');
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/') {
+    throw new Error('Enter only the PC server address, without a path or extra URL parameters.');
+  }
+  state.pcEndpoint = endpoint;
+  state.pcToken = token;
+  localStorage.setItem(PC_ENDPOINT_KEY, endpoint);
+  localStorage.setItem(PC_TOKEN_KEY, token);
+  return { endpoint, token };
+}
+
+async function checkPcModel() {
+  const { endpoint, token } = pcModelSettings();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    const model = await LocalMnn.getModelStatus();
-    downloadButton.disabled = !model.supported || model.installed || Boolean(modelDownloadPromise);
-    downloadButton.textContent = model.installed ? 'On-device model installed' : 'Download on-device model';
-    cancelButton.classList.toggle('hidden', !modelDownloadPromise);
-    deleteButton.classList.toggle('hidden', !model.exists);
-    if (!model.supported) {
-      statusElement.textContent = 'This device or app build does not include the arm64 on-device runtime.';
-    } else if (model.installed) {
-      statusElement.textContent = 'On-device model installed · SD 1.5 · 512 × 512.';
-    } else if (model.error) {
-      statusElement.textContent = 'The installed model needs repair: ' + model.error;
-    } else if (!modelDownloadPromise) {
-      statusElement.textContent = 'On-device model not installed. Download is about 1.15 GB; several GB of free storage are recommended.';
+    const response = await fetch(endpoint + '/health', {
+      headers: { Authorization: 'Bearer ' + token },
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(result.error || 'PC model server is offline or not ready. Nothing was sent to Cloudflare.');
     }
-    return model;
+    if (result.status !== 'online') {
+      throw new Error('PC model server is not ready. Nothing was sent to Cloudflare.');
+    }
+    return result;
   } catch (error) {
-    downloadButton.disabled = true;
-    statusElement.textContent = 'Could not check on-device model status: ' + error.message;
-    return null;
-  }
-}
-
-async function downloadLocalModel() {
-  if (modelDownloadPromise) return modelDownloadPromise;
-  const current = await LocalMnn.getModelStatus();
-  if (!current.supported) throw new Error('On-device inference is available only in the arm64 Android app.');
-  if (current.installed) return current;
-  if (!window.confirm('Download the on-device Stable Diffusion 1.5 model? It is about 1.15 GB and needs several GB of free storage. The download uses Wi-Fi or mobile data.')) {
-    throw new Error('Model download cancelled. Nothing was downloaded.');
-  }
-  const status = $('contentModeStatus');
-  const button = $('downloadLocalModel');
-  button.disabled = true;
-  $('cancelLocalDownload').classList.remove('hidden');
-  status.textContent = 'Downloading and verifying the on-device model… 0%. Keep Flux open until it finishes.';
-  modelDownloadPromise = LocalMnn.downloadModel();
-  try {
-    await modelDownloadPromise;
-    toast('On-device model installed');
-    return await LocalMnn.getModelStatus();
+    if (error instanceof TypeError || error.name === 'AbortError') {
+      throw new Error('PC model server is offline or unreachable. Nothing was sent to Cloudflare.');
+    }
+    throw error;
   } finally {
-    modelDownloadPromise = null;
-    await refreshLocalModelStatus();
+    clearTimeout(timeout);
   }
 }
 
-async function generateOnDevice(prompt) {
-  await downloadLocalModel();
-  const result = await LocalMnn.generate({ prompt, steps: 20 });
-  if (!result.imageBase64 || !result.backend) throw new Error('On-device model finished without a complete image result.');
-  const blob = await fetch('data:' + (result.mimeType || 'image/png') + ';base64,' + result.imageBase64).then(response => response.blob());
-  return { blob, backend: result.backend };
+async function generateOnPc(prompt, isEdit) {
+  const server = await checkPcModel();
+  const { endpoint, token } = pcModelSettings();
+  const images = [];
+  if (isEdit && state.photo) images.push(await readFileAsBase64(state.photo));
+  if (state.reference) images.push(await readFileAsBase64(state.reference));
+  const dimensions = isEdit
+    ? await getOutputDimensions(state.originalPhotoBlob || state.photoBlob)
+    : { width: 512, height: 512 };
+  const response = await fetch(endpoint + (isEdit ? '/api/edit' : '/api/generate'), {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ prompt, images, ...dimensions })
+  }).catch(() => {
+    throw new Error('The PC server disconnected. The request was not sent to Cloudflare.');
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error((result.error || 'The PC model could not complete the request.') + ' Nothing was sent to Cloudflare.');
+  if (!result.imageBase64) throw new Error('The PC model finished without returning an image.');
+  const blob = await fetch('data:' + (result.mimeType || 'image/png') + ';base64,' + result.imageBase64)
+    .then(imageResponse => imageResponse.blob());
+  return { blob, model: server.model || 'PC model' };
 }
 
 async function send() {
   const prompt = $('promptInput').value.trim();
   if (!prompt || (!state.photo && state.mode !== 'generate') || state.busy) return;
-  const selectedLocalGeneration = state.mode === 'generate' &&
-    getContentModePreference() === 'expanded';
-  const localMatureGeneration = selectedLocalGeneration &&
+  const selectedLocalMode = getContentModePreference() === 'expanded';
+  const localPcMode = selectedLocalMode &&
     getEffectiveContentMode() !== 'standard';
-  if (selectedLocalGeneration && !localMatureGeneration) {
+  if (selectedLocalMode && !localPcMode) {
     state.messages.push({ role: 'user', text: prompt, localOnly: true }, {
       role: 'assistant',
-      text: 'On-device mature generation is unavailable under the current access settings. Nothing was sent to the cloud.'
+      text: 'Private PC mode is unavailable under the current access settings. Nothing was sent to the cloud.'
     });
     renderMessages(); $('promptInput').value = ''; updateSend(); await saveHistory(prompt); return;
   }
   const editingLocalOnlyResult = state.mode !== 'generate' && state.versions.at(-1)?.localOnly;
-  if (editingLocalOnlyResult && getContentModePreference() === 'expanded') {
-    state.messages.push({ role: 'user', text: prompt, localOnly: true }, {
-      role: 'assistant',
-      text: 'This image was generated on your device. Photo editing uses the cloud service, so switch to Standard mode before sending it for an edit. Nothing was uploaded.'
-    });
-    renderMessages(); $('promptInput').value = ''; updateSend(); await saveHistory(prompt); return;
-  }
-  if (editingLocalOnlyResult && !window.confirm('Standard photo editing sends this locally generated image and your instruction to Cloudflare. Continue?')) return;
-  if (localMatureGeneration && state.reference) {
-    state.messages.push({ role: 'user', text: prompt, localOnly: true }, {
-      role: 'assistant',
-      text: 'On-device generation does not support reference images yet. Remove the reference or switch to Standard mode. Nothing was sent to the cloud.'
-    });
-    renderMessages(); $('promptInput').value = ''; updateSend(); await saveHistory(prompt); return;
-  }
-  if (!localMatureGeneration && !state.endpoint) {
+  if (editingLocalOnlyResult && !localPcMode && !window.confirm('Standard photo editing sends this locally generated image and your instruction to Cloudflare. Continue?')) return;
+  if (!localPcMode && !state.endpoint) {
     state.messages.push({ role: 'user', text: prompt }, {
       role: 'assistant',
       text: 'Connect your Flux editing service in Settings before sending. Your photo has not been uploaded.'
@@ -448,16 +458,17 @@ async function send() {
   }
 
   const previousInstructions = state.messages.filter(m => m.role === 'user' && !m.localOnly).map(m => m.text);
-  state.messages.push({ role: 'user', text: prompt, localOnly: localMatureGeneration });
+  state.messages.push({ role: 'user', text: prompt, localOnly: localPcMode });
   state.busy = true; updateSend(); renderMessages();
   $('sendBtn').textContent = 'Working…';
   await saveHistory(prompt);
 
   try {
-  if (localMatureGeneration) {
-    const { blob, backend } = await generateOnDevice(prompt);
+  if (localPcMode) {
+    const isGenerate = state.mode === 'generate';
+    const { blob, model } = await generateOnPc(prompt, state.mode !== 'generate');
     await applyGeneratedImage(blob, prompt, { localOnly: true });
-    toast('Generated on this device · ' + backend);
+    toast((isGenerate ? 'Generated' : 'Edited') + ' on your PC · ' + model);
     return;
   }
   const form = new FormData();
@@ -498,7 +509,7 @@ async function send() {
     toast('Edit complete');
   } catch (error) {
     const message = error instanceof TypeError
-      ? (localMatureGeneration ? "The on-device model could not run. Check the model and device storage." : "Flux couldn't connect to its image service. Check your internet connection.")
+      ? (localPcMode ? "The PC model server could not be reached. Nothing was sent to Cloudflare." : "Flux couldn't connect to its image service. Check your internet connection.")
       : error.message;
     state.messages.push({ role: 'assistant', text: 'Could not complete the ' + (state.mode === 'generate' ? 'generation: ' : 'edit: ') + message });
     await saveHistory(prompt);
@@ -617,73 +628,84 @@ $('settingsBtn').onclick = () => { show('settingsView'); };
 const contentModeSlider = $('contentModeSlider');
 const contentModeValue = $('contentModeValue');
 const contentModeStatus = $('contentModeStatus');
+function mountPcModelSettings() {
+  const modeCard = contentModeStatus?.closest('.content-mode-card');
+  if (!modeCard || $('pcModelSettings')) return;
+  const heading = modeCard.querySelector('b');
+  const description = modeCard.querySelector('p');
+  const modeLabel = modeCard.querySelector('.content-mode-label span');
+  if (heading) heading.textContent = 'Private PC model';
+  if (description) description.textContent =
+    'Expanded requests use OmniGen2 on your PC over a private Tailscale connection. If the PC server is offline, Flux will not send the prompt or image to Cloudflare. Use only images of consenting adults; never sexualize minors or real people without their explicit consent.';
+  if (modeLabel) modeLabel.textContent = 'Use private PC mode for expanded requests';
+  contentModeSlider?.setAttribute('aria-label', 'Use private PC mode for expanded requests');
+  modeCard.querySelector('.model-actions')?.remove();
+
+  const card = document.createElement('div');
+  card.id = 'pcModelSettings';
+  card.className = 'info-card pc-model-settings';
+  card.innerHTML = '<b>PC connection</b>' +
+    '<label for="pcModelEndpoint">Private HTTPS address</label>' +
+    '<input id="pcModelEndpoint" type="url" inputmode="url" autocomplete="url" placeholder="https://your-pc.tailnet-name.ts.net"/>' +
+    '<label for="pcModelToken">Server token</label>' +
+    '<input id="pcModelToken" type="password" autocomplete="current-password" placeholder="Paste the token from server.token"/>' +
+    '<div class="model-actions"><button id="savePcModelSettings" class="secondary-btn">Save PC settings</button>' +
+    '<button id="testPcModel" class="secondary-btn">Test PC connection</button></div>' +
+    '<p id="pcModelStatus" class="endpoint-status" aria-live="polite">Configure Tailscale Serve and the server token to use PC mode.</p>';
+  modeCard.after(card);
+  $('pcModelEndpoint').value = state.pcEndpoint;
+  $('pcModelToken').value = state.pcToken;
+  $('savePcModelSettings').onclick = () => {
+    try {
+      pcModelSettings();
+      $('pcModelStatus').textContent = 'PC settings saved on this device.';
+      $('pcModelStatus').dataset.state = 'success';
+    } catch (error) {
+      $('pcModelStatus').textContent = error.message;
+      $('pcModelStatus').dataset.state = 'error';
+    }
+  };
+  $('testPcModel').onclick = async () => {
+    const status = $('pcModelStatus');
+    status.textContent = 'Checking your private PC model server…';
+    status.dataset.state = 'loading';
+    $('testPcModel').disabled = true;
+    try {
+      const result = await checkPcModel();
+      status.textContent = 'PC connected · ' + result.model + (result.busy ? ' · currently processing' : ' · ready');
+      status.dataset.state = 'success';
+    } catch (error) {
+      status.textContent = error.message;
+      status.dataset.state = 'error';
+    } finally {
+      $('testPcModel').disabled = false;
+    }
+  };
+}
 function renderContentModeSettings() {
   if (!contentModeSlider || !contentModeValue || !contentModeStatus) return;
   const preference = getContentModePreference();
   contentModeSlider.value = preference === 'expanded' ? '1' : '0';
-  contentModeValue.textContent = preference === 'expanded' ? 'On-device' : 'Standard';
+  contentModeValue.textContent = preference === 'expanded' ? 'Private PC' : 'Standard';
   const effectiveMode = getEffectiveContentMode();
   contentModeStatus.textContent = effectiveMode !== 'standard'
-    ? 'Mature text-to-image requests stay on this device. Photo edits always remain standard.'
-    : 'Mature generation is off. Photo edits always remain in standard mode.';
+    ? 'Expanded edits and generations are sent only to your private PC server. Configure its HTTPS address and token below.'
+    : 'Standard edits and generations use the hosted Cloudflare service.';
 }
 if (contentModeSlider) {
-  contentModeSlider.addEventListener('input', async () => {
+  contentModeSlider.addEventListener('input', () => {
     const preference = setContentModePreference(contentModeSlider.value === '1' ? 'expanded' : 'standard');
-    contentModeValue.textContent = preference === 'expanded' ? 'On-device' : 'Standard';
+    contentModeValue.textContent = preference === 'expanded' ? 'Private PC' : 'Standard';
     if (state.mode === 'generate') {
       $('promptHint').textContent=preference === 'expanded'
-        ? 'Generation stays on this device. Photo edits still use the cloud service.'
+        ? 'Expanded generation uses your private PC model server.'
         : 'Standard generation mode is on.';
     }
     renderContentModeSettings();
-    if (preference === 'expanded' && getEffectiveContentMode() !== 'standard' && Capacitor.isNativePlatform()) {
-      try { await downloadLocalModel(); }
-      catch (error) {
-        if (error.message !== 'Model download cancelled. Nothing was downloaded.') {
-          contentModeStatus.textContent = error.message;
-        }
-      }
-    } else if (preference === 'expanded' && getEffectiveContentMode() === 'standard') {
-      contentModeStatus.textContent = 'Mature generation is blocked until access settings are configured. No cloud request will be made.';
-    } else {
-      await refreshLocalModelStatus();
-    }
   });
   renderContentModeSettings();
 }
-$('downloadLocalModel').onclick = async () => {
-  try { await downloadLocalModel(); }
-  catch (error) { $('contentModeStatus').textContent = error.message; }
-};
-$('cancelLocalDownload').onclick = async () => {
-  try {
-    await LocalMnn.cancelModelDownload();
-    $('contentModeStatus').textContent = 'Stopping the model download…';
-  } catch (error) {
-    $('contentModeStatus').textContent = 'Could not cancel download: ' + error.message;
-  }
-};
-$('deleteLocalModel').onclick = async () => {
-  if (!window.confirm('Remove the on-device model? You can download it again later.')) return;
-  try {
-    await LocalMnn.deleteModel();
-    await refreshLocalModelStatus();
-  } catch (error) {
-    $('contentModeStatus').textContent = 'Could not remove model: ' + error.message;
-  }
-};
-if (Capacitor.isNativePlatform()) {
-  LocalMnn.addListener('modelDownloadProgress', event => {
-    $('contentModeStatus').textContent = 'Downloading and verifying the on-device model… ' + event.progress + '%. Keep Flux open until it finishes.';
-  });
-  LocalMnn.addListener('generationProgress', event => {
-    if (state.busy && getEffectiveContentMode() !== 'standard') {
-      $('sendBtn').textContent = 'Generating ' + event.progress + '%';
-    }
-  });
-  refreshLocalModelStatus();
-}
+mountPcModelSettings();
 $('testEndpoint').onclick = async () => {
   const endpoint = DEFAULT_ENDPOINT;
   const status = $('endpointStatus');
@@ -709,3 +731,24 @@ document.querySelectorAll('[data-home]').forEach(b => b.onclick = () => show('ho
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => show(b.dataset.nav));
 if (Capacitor.isNativePlatform()) document.body.classList.add('native-app');
 show('homeView'); loadHistory(); loadTemplates();
+
+async function removeLegacyPhoneModel() {
+  if (!Capacitor.isNativePlatform() || localStorage.getItem(LEGACY_MODEL_CLEANUP_KEY)) return;
+  try {
+    await Filesystem.rmdir({
+      path: 'models/sd15-512-general-int8-v1',
+      directory: Directory.Data,
+      recursive: true
+    });
+  } catch (error) {
+    if (!/does not exist|no such file|not found/i.test(error?.message || '')) {
+      throw new Error('Could not remove the old on-device model: ' + (error?.message || 'unknown file error'));
+    }
+  }
+  localStorage.setItem(LEGACY_MODEL_CLEANUP_KEY, 'true');
+}
+
+removeLegacyPhoneModel().catch(error => {
+  console.error('Could not remove the retired on-device model', error);
+  if (contentModeStatus) contentModeStatus.textContent = error.message;
+});

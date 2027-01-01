@@ -1,7 +1,0 @@
-Flux Android bundles the MNN inference runtime from Alibaba's MNN project:
-https://github.com/alibaba/MNN
-
-The source archive is pinned to commit
-7e3c6fb5225d3ccf22807ee641332669df34650d. MNN is licensed under Apache-2.0;
-see MNN-LICENSE.txt. Model weights are downloaded separately and are subject
-to the CreativeML OpenRAIL-M license included with the model bundle.
