@@ -404,8 +404,9 @@ async function downloadLocalModel() {
 async function generateOnDevice(prompt) {
   await downloadLocalModel();
   const result = await LocalMnn.generate({ prompt, steps: 20 });
-  if (!result.imageBase64) throw new Error('On-device model finished without returning an image.');
-  return fetch('data:' + (result.mimeType || 'image/png') + ';base64,' + result.imageBase64).then(response => response.blob());
+  if (!result.imageBase64 || !result.backend) throw new Error('On-device model finished without a complete image result.');
+  const blob = await fetch('data:' + (result.mimeType || 'image/png') + ';base64,' + result.imageBase64).then(response => response.blob());
+  return { blob, backend: result.backend };
 }
 
 async function send() {
@@ -454,9 +455,9 @@ async function send() {
 
   try {
   if (localMatureGeneration) {
-    const blob = await generateOnDevice(prompt);
+    const { blob, backend } = await generateOnDevice(prompt);
     await applyGeneratedImage(blob, prompt, { localOnly: true });
-    toast('Generated on this device');
+    toast('Generated on this device · ' + backend);
     return;
   }
   const form = new FormData();

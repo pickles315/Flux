@@ -31,7 +31,7 @@ Java_com_flux_mnn_MnnLocalPlugin_cancelNative(JNIEnv*, jobject) {
     cancelled.store(true);
 }
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jint JNICALL
 Java_com_flux_mnn_MnnLocalPlugin_generateNative(
     JNIEnv* env,
     jobject owner,
@@ -54,9 +54,14 @@ Java_com_flux_mnn_MnnLocalPlugin_generateNative(
         auto backend = MNN_FORWARD_OPENCL;
         MNN::ScheduleConfig schedule;
         schedule.type = backend;
-        const auto available = MNN::Interpreter::createRuntime({schedule});
+        auto available = MNN::Interpreter::createRuntime({schedule});
         if (available.first.find(backend) == available.first.end()) {
-            throw std::runtime_error("OpenCL is unavailable on this device");
+            backend = MNN_FORWARD_CPU;
+            schedule.type = backend;
+            available = MNN::Interpreter::createRuntime({schedule});
+            if (available.first.find(backend) == available.first.end()) {
+                throw std::runtime_error("Neither OpenCL nor CPU inference is available");
+            }
         }
 
         MNN::BackendConfig backendConfig;
@@ -84,9 +89,11 @@ Java_com_flux_mnn_MnnLocalPlugin_generateNative(
         if (!diffusion->run(prompt, outputPath, steps, seed, onProgress) || cancelled.load()) {
             throw std::runtime_error(cancelled.load() ? "Local generation cancelled" : "Local generation failed");
         }
+        return backend == MNN_FORWARD_OPENCL ? 1 : 0;
     } catch (const std::exception& error) {
         throwJava(env, error.what());
     } catch (...) {
         throwJava(env, "Unknown local inference error");
     }
+    return -1;
 }

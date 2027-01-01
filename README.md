@@ -60,7 +60,7 @@ The previous desktop operating-system development studio direction is retired. T
 
 ## On-device generation and age verification
 
-Settings includes an on-device text-to-image option for arm64 Android. Standard generation and all photo edits continue to use the Cloudflare Worker; selecting the on-device option never sends its prompt to the Worker. The first use asks permission to download a roughly 1.15 GB Stable Diffusion 1.5 model, verifies the bundle manifest and file checksums, then runs 512 × 512 generation through MNN/OpenCL. The model is stored in app-private storage and can be removed in Settings. The model license is CreativeML OpenRAIL-M and its restrictions apply; this is not age verification or access control. The native inference path still requires validation on a physical device, including the Samsung Galaxy Note10+ 5G.
+Settings includes an on-device text-to-image option for arm64 Android. Standard generation and all photo edits continue to use the Cloudflare Worker; selecting the on-device option never sends its prompt to the Worker. The first use asks permission to download a roughly 1.15 GB Stable Diffusion 1.5 model, verifies the bundle manifest and file checksums, then runs 512 × 512 generation through MNN using OpenCL when available and CPU otherwise. The model is stored in app-private storage and can be removed in Settings. The model license is CreativeML OpenRAIL-M and its restrictions apply; this is not age verification or access control. The native inference path still requires validation on a physical device, including the Samsung Galaxy Note10+ 5G.
 
 The centralized `CONTENT_SETTINGS` flags in `src/main.js` are:
 - `ageRestrictionsEnabled: true` — keep age-gated capabilities restricted.
@@ -70,7 +70,7 @@ The centralized `CONTENT_SETTINGS` flags in `src/main.js` are:
 
 Before public release, integrate an age-assurance provider and appropriate consent safeguards. The app-side preference must never be treated as proof of age or authorization.
 
-The Android local runtime is built from the pinned MNN 3.6.2 source archive with OpenCL enabled. Its native library is arm64-only, and OpenCL must be available on the phone. If the runtime or backend cannot initialize, generation fails visibly; it never falls back to Cloudflare. The model download requires an internet connection and several GB of free storage. Model weights are hosted by [SDAI MNN model archives](https://huggingface.co/moroz-ellmsha/sdai-mnn-model-archives); see the downloaded `LICENSE` and `NOTICE.md` files for model attribution and terms.
+The Android local runtime is built from the pinned MNN 3.6.2 source archive with OpenCL enabled. Its native library is arm64-only. If OpenCL is unavailable, MNN uses CPU inference, which may be substantially slower; if neither backend can initialize, generation fails visibly and never falls back to Cloudflare. The model download requires an internet connection and several GB of free storage. Model weights are hosted by [SDAI MNN model archives](https://huggingface.co/moroz-ellmsha/sdai-mnn-model-archives); see the downloaded `LICENSE` and `NOTICE.md` files for model attribution and terms.
 
 ## AI model and free allowance
 

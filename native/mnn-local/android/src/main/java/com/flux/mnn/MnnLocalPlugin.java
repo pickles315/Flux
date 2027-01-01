@@ -170,7 +170,7 @@ public class MnnLocalPlugin extends Plugin {
             File output = new File(getContext().getCacheDir(), "flux-local-" + System.nanoTime() + ".png");
             generationCancelled = false;
             try {
-                generateNative(modelDirectory().getAbsolutePath(), prompt, output.getAbsolutePath(), steps, seed);
+                int backend = generateNative(modelDirectory().getAbsolutePath(), prompt, output.getAbsolutePath(), steps, seed);
                 if (generationCancelled || !output.isFile() || output.length() == 0) {
                     throw new IOException("Local inference did not produce an image.");
                 }
@@ -190,7 +190,7 @@ public class MnnLocalPlugin extends Plugin {
                 result.put("width", 512);
                 result.put("height", 512);
                 result.put("steps", steps);
-                result.put("backend", "OpenCL");
+                result.put("backend", backend == 1 ? "OpenCL" : "CPU");
                 call.resolve(result);
             } catch (Exception error) {
                 call.reject(error.getMessage() == null ? "Local image generation failed." : error.getMessage());
@@ -482,6 +482,6 @@ public class MnnLocalPlugin extends Plugin {
         }
     }
 
-    private native void generateNative(String modelDirectory, String prompt, String outputPath, int steps, int seed);
+    private native int generateNative(String modelDirectory, String prompt, String outputPath, int steps, int seed);
     private native void cancelNative();
 }
