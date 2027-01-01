@@ -24,7 +24,33 @@ set(MNN_BUILD_LLM_OMNI OFF CACHE BOOL "" FORCE)
 set(MNN_LLM_BUILD_DEMO OFF CACHE BOOL "" FORCE)
 set(LLM_SUPPORT_HTTP_RESOURCE OFF CACHE BOOL "" FORCE)
 
-FetchContent_MakeAvailable(mnn)
+FetchContent_GetProperties(mnn)
+if(NOT mnn_POPULATED)
+    FetchContent_Populate(mnn)
+endif()
+
+# Apply the mobile memory patch before MNN's diffusion sources are compiled.
+# The marker check keeps CMake reconfiguration safe when .cxx is reused.
+set(MNN_STABLE_DIFFUSION_SOURCE
+    "${mnn_SOURCE_DIR}/transformers/diffusion/engine/src/stable_diffusion.cpp")
+file(READ "${MNN_STABLE_DIFFUSION_SOURCE}" MNN_STABLE_DIFFUSION_CONTENT)
+string(FIND "${MNN_STABLE_DIFFUSION_CONTENT}"
+    "Defer loading the VAE decoder until after UNet" MNN_MOBILE_VAE_PATCHED)
+if(MNN_MOBILE_VAE_PATCHED EQUAL -1)
+    execute_process(
+        COMMAND git apply --whitespace=nowarn
+            "${CMAKE_CURRENT_SOURCE_DIR}/patches/defer-mobile-vae.patch"
+        WORKING_DIRECTORY "${mnn_SOURCE_DIR}"
+        RESULT_VARIABLE MNN_PATCH_RESULT
+        OUTPUT_VARIABLE MNN_PATCH_OUTPUT
+        ERROR_VARIABLE MNN_PATCH_ERROR
+    )
+    if(NOT MNN_PATCH_RESULT EQUAL 0)
+        message(FATAL_ERROR "Could not apply Flux mobile MNN patch: ${MNN_PATCH_ERROR}")
+    endif()
+endif()
+
+add_subdirectory("${mnn_SOURCE_DIR}" "${mnn_BINARY_DIR}")
 
 add_library(flux_mnn SHARED mnn_jni.cpp)
 target_include_directories(flux_mnn PRIVATE
