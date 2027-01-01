@@ -621,6 +621,10 @@ public class MnnLocalPlugin extends Plugin {
                             .append(checkpoint.optLong("nativeHeapAllocatedBytes")).append(" free=")
                             .append(checkpoint.optLong("nativeHeapFreeBytes")).append(" size=")
                             .append(checkpoint.optLong("nativeHeapSizeBytes")).append(" bytes\n");
+                        report.append("Process PSS: ").append(checkpoint.optLong("processPssKb")).append(" KB\n");
+                        report.append("System available memory: ").append(checkpoint.optLong("systemAvailableMemoryBytes"))
+                            .append(" bytes; total: ").append(checkpoint.optLong("systemTotalMemoryBytes"))
+                            .append(" bytes; low-memory flag: ").append(checkpoint.optBoolean("systemLowMemory")).append("\n");
                         report.append("Android may have terminated Flux during local inference (for example, due to memory pressure). The checkpoint cannot prove the exact cause.\n");
                     }
                 }
@@ -670,6 +674,10 @@ public class MnnLocalPlugin extends Plugin {
                         report.append("Native heap at last checkpoint: allocated=").append(checkpoint.optLong("nativeHeapAllocatedBytes"))
                             .append(" free=").append(checkpoint.optLong("nativeHeapFreeBytes"))
                             .append(" size=").append(checkpoint.optLong("nativeHeapSizeBytes")).append(" bytes\n");
+                        report.append("Process PSS: ").append(checkpoint.optLong("processPssKb")).append(" KB\n");
+                        report.append("System available memory: ").append(checkpoint.optLong("systemAvailableMemoryBytes"))
+                            .append(" bytes; total: ").append(checkpoint.optLong("systemTotalMemoryBytes"))
+                            .append(" bytes; low-memory flag: ").append(checkpoint.optBoolean("systemLowMemory")).append("\n");
                         report.append("Android may have terminated Flux during local inference; the checkpoint cannot prove the exact cause.\n");
                     }
                 }
