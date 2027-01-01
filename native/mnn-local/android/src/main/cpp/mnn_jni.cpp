@@ -49,7 +49,7 @@ void writeSignalAddress(int fd, const void* address) {
         buffer[i] = hex[value & 0xf];
         value >>= 4;
     }
-    write(fd, "fault_address=0x", 15);
+    write(fd, "fault_address=0x", 16);
     write(fd, buffer, sizeof(buffer));
     write(fd, "\n", 1);
 }
@@ -64,7 +64,7 @@ void fluxNativeCrashSignalHandler(int signalNumber, siginfo_t* info, void* conte
                 writeSignalNumber(fd, "signal_code=", info->si_code);
                 writeSignalAddress(fd, info->si_addr);
             }
-            write(fd, "Native crash captured before Android's crash handler.\n", 53);
+            write(fd, "Native crash captured before Android's crash handler.\n", 54);
             close(fd);
         }
     }
