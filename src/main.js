@@ -364,10 +364,12 @@ function pcModelSettings() {
   try { parsed = new URL(endpoint); }
   catch { throw new Error('Enter a valid PC server HTTPS address.'); }
   if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) {
-    throw new Error('The PC server address must use HTTPS. Use its private Tailscale Serve URL.');
+    throw new Error('The PC server address must use HTTPS.');
   }
-  if (!['localhost', '127.0.0.1'].includes(parsed.hostname) && !parsed.hostname.endsWith('.ts.net')) {
-    throw new Error('Use the private HTTPS address provided by Tailscale Serve.');
+  if (!['localhost', '127.0.0.1'].includes(parsed.hostname) &&
+      !parsed.hostname.endsWith('.trycloudflare.com') &&
+      !parsed.hostname.endsWith('.ts.net')) {
+    throw new Error('Use the HTTPS address printed by Cloudflare Tunnel.');
   }
   if (parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/') {
     throw new Error('Enter only the PC server address, without a path or extra URL parameters.');
@@ -391,15 +393,15 @@ async function checkPcModel() {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(result.error || 'PC model server is offline or not ready. Nothing was sent to Cloudflare.');
+      throw new Error(result.error || 'PC model server is offline or not ready. Nothing was sent to Cloudflare AI.');
     }
     if (result.status !== 'online') {
-      throw new Error('PC model server is not ready. Nothing was sent to Cloudflare.');
+      throw new Error('PC model server is not ready. Nothing was sent to Cloudflare AI.');
     }
     return result;
   } catch (error) {
     if (error instanceof TypeError || error.name === 'AbortError') {
-      throw new Error('PC model server is offline or unreachable. Nothing was sent to Cloudflare.');
+      throw new Error('PC model server is offline or unreachable. Nothing was sent to Cloudflare AI.');
     }
     throw error;
   } finally {
@@ -424,10 +426,10 @@ async function generateOnPc(prompt, isEdit) {
     },
     body: JSON.stringify({ prompt, images, ...dimensions })
   }).catch(() => {
-    throw new Error('The PC server disconnected. The request was not sent to Cloudflare.');
+    throw new Error('The PC server disconnected. The request was not sent to Cloudflare AI.');
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error((result.error || 'The PC model could not complete the request.') + ' Nothing was sent to Cloudflare.');
+  if (!response.ok) throw new Error((result.error || 'The PC model could not complete the request.') + ' Nothing was sent to Cloudflare AI.');
   if (!result.imageBase64) throw new Error('The PC model finished without returning an image.');
   const blob = await fetch('data:' + (result.mimeType || 'image/png') + ';base64,' + result.imageBase64)
     .then(imageResponse => imageResponse.blob());
@@ -443,7 +445,7 @@ async function send() {
   if (selectedLocalMode && !localPcMode) {
     state.messages.push({ role: 'user', text: prompt, localOnly: true }, {
       role: 'assistant',
-      text: 'Private PC mode is unavailable under the current access settings. Nothing was sent to the cloud.'
+      text: 'PC model mode is unavailable under the current access settings. Nothing was sent to Cloudflare AI.'
     });
     renderMessages(); $('promptInput').value = ''; updateSend(); await saveHistory(prompt); return;
   }
@@ -509,7 +511,7 @@ async function send() {
     toast('Edit complete');
   } catch (error) {
     const message = error instanceof TypeError
-      ? (localPcMode ? "The PC model server could not be reached. Nothing was sent to Cloudflare." : "Flux couldn't connect to its image service. Check your internet connection.")
+      ? (localPcMode ? "The PC model server could not be reached. Nothing was sent to Cloudflare AI." : "Flux couldn't connect to its image service. Check your internet connection.")
       : error.message;
     state.messages.push({ role: 'assistant', text: 'Could not complete the ' + (state.mode === 'generate' ? 'generation: ' : 'edit: ') + message });
     await saveHistory(prompt);
@@ -634,24 +636,24 @@ function mountPcModelSettings() {
   const heading = modeCard.querySelector('b');
   const description = modeCard.querySelector('p');
   const modeLabel = modeCard.querySelector('.content-mode-label span');
-  if (heading) heading.textContent = 'Private PC model';
+  if (heading) heading.textContent = 'PC model';
   if (description) description.textContent =
-    'Expanded requests use OmniGen2 on your PC over a private Tailscale connection. If the PC server is offline, Flux will not send the prompt or image to Cloudflare. Use only images of consenting adults; never sexualize minors or real people without their explicit consent.';
-  if (modeLabel) modeLabel.textContent = 'Use private PC mode for expanded requests';
-  contentModeSlider?.setAttribute('aria-label', 'Use private PC mode for expanded requests');
+    'Expanded requests use OmniGen2 on your PC through a temporary Cloudflare Tunnel. Cloudflare relays the connection but does not run the AI model. If the PC server is offline, Flux will not send the prompt or image to Cloudflare AI. Use only images of consenting adults; never sexualize minors or real people without their explicit consent.';
+  if (modeLabel) modeLabel.textContent = 'Use PC model for expanded requests';
+  contentModeSlider?.setAttribute('aria-label', 'Use PC model for expanded requests');
   modeCard.querySelector('.model-actions')?.remove();
 
   const card = document.createElement('div');
   card.id = 'pcModelSettings';
   card.className = 'info-card pc-model-settings';
   card.innerHTML = '<b>PC connection</b>' +
-    '<label for="pcModelEndpoint">Private HTTPS address</label>' +
-    '<input id="pcModelEndpoint" type="url" inputmode="url" autocomplete="url" placeholder="https://your-pc.tailnet-name.ts.net"/>' +
+    '<label for="pcModelEndpoint">Temporary HTTPS tunnel address</label>' +
+    '<input id="pcModelEndpoint" type="url" inputmode="url" autocomplete="url" placeholder="https://random-words.trycloudflare.com"/>' +
     '<label for="pcModelToken">Server token</label>' +
     '<input id="pcModelToken" type="password" autocomplete="current-password" placeholder="Paste the token from server.token"/>' +
     '<div class="model-actions"><button id="savePcModelSettings" class="secondary-btn">Save PC settings</button>' +
     '<button id="testPcModel" class="secondary-btn">Test PC connection</button></div>' +
-    '<p id="pcModelStatus" class="endpoint-status" aria-live="polite">Configure Tailscale Serve and the server token to use PC mode.</p>';
+    '<p id="pcModelStatus" class="endpoint-status" aria-live="polite">Start launch.bat, then enter the trycloudflare.com URL and server token.</p>';
   modeCard.after(card);
   $('pcModelEndpoint').value = state.pcEndpoint;
   $('pcModelToken').value = state.pcToken;
@@ -667,7 +669,7 @@ function mountPcModelSettings() {
   };
   $('testPcModel').onclick = async () => {
     const status = $('pcModelStatus');
-    status.textContent = 'Checking your private PC model server…';
+    status.textContent = 'Checking your PC model server…';
     status.dataset.state = 'loading';
     $('testPcModel').disabled = true;
     try {
@@ -686,19 +688,19 @@ function renderContentModeSettings() {
   if (!contentModeSlider || !contentModeValue || !contentModeStatus) return;
   const preference = getContentModePreference();
   contentModeSlider.value = preference === 'expanded' ? '1' : '0';
-  contentModeValue.textContent = preference === 'expanded' ? 'Private PC' : 'Standard';
+  contentModeValue.textContent = preference === 'expanded' ? 'PC model' : 'Standard';
   const effectiveMode = getEffectiveContentMode();
   contentModeStatus.textContent = effectiveMode !== 'standard'
-    ? 'Expanded edits and generations are sent only to your private PC server. Configure its HTTPS address and token below.'
+    ? 'Expanded edits and generations use the PC model through the temporary Cloudflare Tunnel. Configure its HTTPS address and token below.'
     : 'Standard edits and generations use the hosted Cloudflare service.';
 }
 if (contentModeSlider) {
   contentModeSlider.addEventListener('input', () => {
     const preference = setContentModePreference(contentModeSlider.value === '1' ? 'expanded' : 'standard');
-    contentModeValue.textContent = preference === 'expanded' ? 'Private PC' : 'Standard';
+    contentModeValue.textContent = preference === 'expanded' ? 'PC model' : 'Standard';
     if (state.mode === 'generate') {
       $('promptHint').textContent=preference === 'expanded'
-        ? 'Expanded generation uses your private PC model server.'
+        ? 'Expanded generation uses your PC model server.'
         : 'Standard generation mode is on.';
     }
     renderContentModeSettings();

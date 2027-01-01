@@ -5,6 +5,7 @@ release/
 __pycache__/
 *.py[cod]
 pc-model/.venv/
+pc-model/cloudflared.exe
 pc-model/server.token
 pc-model/hf-cache/
 pc-model/OmniGen2-model/

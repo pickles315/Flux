@@ -13,7 +13,14 @@ set /p "CONFIRM=Continue? Type Y: "
 if /i not "%CONFIRM%"=="Y" exit /b 1
 
 where git >nul 2>nul || (echo Git for Windows is required. & pause & exit /b 1)
+where curl.exe >nul 2>nul || (echo curl is required to download cloudflared. & pause & exit /b 1)
 py -3.11 --version >nul 2>nul || (echo Python 3.11 is required. & pause & exit /b 1)
+
+if not exist "%ROOT%cloudflared.exe" (
+  echo Downloading Cloudflare Tunnel client...
+  curl.exe -fL --retry 3 "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -o "%ROOT%cloudflared.exe"
+  if errorlevel 1 goto :failed
+)
 
 if not exist "%VENV%\Scripts\python.exe" py -3.11 -m venv "%VENV%"
 if errorlevel 1 goto :failed
@@ -37,7 +44,7 @@ if not exist "%ROOT%server.token" python -c "import secrets; from pathlib import
 if errorlevel 1 goto :failed
 
 echo.
-echo Installation complete. Run launch.bat to start the private server.
+echo Installation complete. Run launch.bat to start the PC model and temporary tunnel.
 pause
 exit /b 0
 
