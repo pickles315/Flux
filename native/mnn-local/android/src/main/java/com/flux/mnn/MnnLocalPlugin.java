@@ -148,8 +148,14 @@ public class MnnLocalPlugin extends Plugin {
             call.reject("On-device generation is available only in the arm64 Android app.");
             return;
         }
-        if (!isModelInstalled()) {
-            call.reject("Download the on-device model in Settings before generating.");
+        try {
+            if (!isModelInstalled()) {
+                call.reject("Download the on-device model in Settings before generating.");
+                return;
+            }
+        } catch (Exception error) {
+            call.reject("The on-device model failed integrity checks: " +
+                (error.getMessage() == null ? "repair or download it again in Settings." : error.getMessage()));
             return;
         }
         final String prompt = call.getString("prompt", "").trim();
