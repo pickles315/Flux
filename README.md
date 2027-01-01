@@ -58,17 +58,19 @@ The previous desktop operating-system development studio direction is retired. T
 - [ ] Signed release APK and versioned GitHub Releases.
 - [ ] Privacy policy and third-party processing disclosure.
 
-## Content mode and future age verification
+## On-device generation and age verification
 
-The current Settings screen includes a temporary development slider for the future content-mode preference. It stores only a local preference; it does not unlock additional or age-restricted capabilities. Standard mode remains the effective mode while age restrictions are enabled.
+Settings includes an on-device text-to-image option for arm64 Android. Standard generation and all photo edits continue to use the Cloudflare Worker; selecting the on-device option never sends its prompt to the Worker. The first use asks permission to download a roughly 1.15 GB Stable Diffusion 1.5 model, verifies the bundle manifest and file checksums, then runs 512 × 512 generation through MNN using OpenCL when available and CPU otherwise. The model is stored in app-private storage and can be removed in Settings. The model license is CreativeML OpenRAIL-M and its restrictions apply; this is not age verification or access control. The native inference path still requires validation on a physical device, including the Samsung Galaxy Note10+ 5G.
 
 The centralized `CONTENT_SETTINGS` flags in `src/main.js` are:
 - `ageRestrictionsEnabled: true` — keep age-gated capabilities restricted.
 - `ageVerified: false` — no verification provider is connected yet.
-- `expandedModeEnabled: false` — expanded capabilities remain disabled.
+- `expandedModeEnabled: false` — age-verified expanded capabilities remain disabled.
 - `developmentMode: true` — show the temporary preference control.
 
-Before public release, replace the development slider with a verified-account toggle, integrate an age-verification provider, and enforce eligibility in the Cloudflare Worker. The app-side preference must never be treated as proof of age or authorization.
+Before public release, integrate an age-assurance provider and appropriate consent safeguards. The app-side preference must never be treated as proof of age or authorization.
+
+The Android local runtime is built from the pinned MNN 3.6.2 source archive with OpenCL enabled. Its native library is arm64-only. If OpenCL is unavailable, MNN uses CPU inference, which may be substantially slower; if neither backend can initialize, generation fails visibly and never falls back to Cloudflare. The model download requires an internet connection and several GB of free storage. Model weights are hosted by [SDAI MNN model archives](https://huggingface.co/moroz-ellmsha/sdai-mnn-model-archives); see the downloaded `LICENSE` and `NOTICE.md` files for model attribution and terms.
 
 ## AI model and free allowance
 
@@ -87,7 +89,7 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-Copy the deployed Worker URL (usually `https://flux-image-api.<your-subdomain>.workers.dev`) into Flux Settings as the Editing service URL.
+The app uses a default Worker URL set by `DEFAULT_ENDPOINT` in `src/main.js`. If you deploy to a different URL, update that constant and the displayed service address in `index.html`, then rebuild the APK. The Settings screen can test the configured URL but does not currently let you change it.
 
 The Worker source and details are in [worker/README.md](worker/README.md). The Worker has a basic per-IP burst limiter, but it is not authentication or a strict per-user daily quota. A public launch needs stronger abuse protection and transparent usage limits.
 
@@ -101,6 +103,7 @@ The Worker source and details are in [worker/README.md](worker/README.md). The W
 - `prompt`: latest natural-language instruction.
 - `sessionId`: edit conversation identifier.
 - `previousInstructions`: earlier user instructions.
+- `allowMatureContent`: rejected by the Worker. Mature text-to-image requests are handled by the Android local runtime and are never sent to this API.
 
 `POST {BACKEND_URL}/api/generate` accepts a prompt and optional `reference` image (used as a visual style guide). Both endpoints return `imageBase64` and `mimeType`. The Worker does not permanently store uploaded photos; it forwards them to Workers AI for inference.
 

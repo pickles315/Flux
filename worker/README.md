@@ -18,7 +18,7 @@ You need a Cloudflare account with Workers AI enabled and Node.js/npm available.
 2. Run `npx wrangler whoami` to confirm Wrangler is connected to the Cloudflare account you intend to use.
 3. Run `npx wrangler deploy` from the repository root.
 4. Open the deployed Worker URL (usually `https://flux-image-api.<your-subdomain>.workers.dev`). A healthy response reports `"status":"online"` and `"aiConfigured":true`.
-5. In Flux, open Settings, paste that URL as the Editing service URL, and press **Test connection**. Flux now checks that the AI binding is actually present, not merely that a Worker responds.
+5. The app's URL is set by `DEFAULT_ENDPOINT` in `src/main.js`; update it to the deployed URL and rebuild the APK if it differs. The Settings screen can test the configured URL but does not currently let you change it.
 
 The Worker uses the Cloudflare AI binding; no provider key is placed in the Android app. The Worker URL is public, so the included per-IP burst limiter is only basic abuse protection. Do not treat it as authentication or an exact quota.
 
@@ -36,6 +36,8 @@ The Worker uses the Cloudflare AI binding; no provider key is placed in the Andr
 Response: `{ "imageBase64": "...", "mimeType": "image/png", "model": "..." }`.
 
 The service does not permanently store uploaded photos. Images are forwarded to Workers AI for inference. Review Cloudflare and model-provider terms before public launch.
+
+Mature generation is local-only and is not implemented in this Worker. Requests that send `allowMatureContent=true` are rejected; only the standard generation path uses Cloudflare Workers AI.
 
 ## Free allowance
 

@@ -22,6 +22,7 @@ function buildEditGuidance(prompt, isGenerate, hasReference) {
   let g = ' QUALITY GUIDANCE: perform a controlled photo edit, not a fresh recreation. Respect source camera angle, perspective, framing, proportions, and lighting. Keep textures and edges natural; avoid blur, plastic skin, oversharpening, halos, duplicated details, warped shapes, and invented text. Preserve all unmentioned objects and background details.';
   if (/background|backdrop|location|environment|scenery|replace the scene|change the scene/.test(p)) g += ' Keep the foreground subject and silhouette intact while changing only the requested background; blend boundaries and lighting naturally.';
   if (/hair|hairstyle|clothes|outfit|shirt|jacket|dress|makeup|glasses|hat/.test(p)) g += ' Apply appearance changes only to the feature or clothing explicitly named. Do not make secondary changes to face, hair, expression, pose, or other clothing.';
+  if (/face|facial|eye|eyes|iris|pupil|eyelash|eyelashes|eyebrow|eyebrows|brow|hair|hairstyle|hairline|strand|skin texture/.test(p)) g += " For requested facial, eye, or hair edits, render crisp, natural fine detail such as realistic skin texture, distinct iris and lash detail, and individual hair strands. Preserve the subject's identity, face shape, feature size and spacing, head and body proportions, expression, age appearance, and hairline/silhouette unless the instruction explicitly requests a change. Avoid beautification, proportion shifts, duplicated features, and artificial texture.";
   if (/remove|erase|delete|add|insert|replace|object|person/.test(p)) g += ' Change only the specifically named object(s); preserve nearby objects, hands, faces, and scene geometry.';
   if (/light|lighting|shadow|sunset|sunrise|night|daytime|brighten|darken/.test(p)) g += ' Adjust illumination and shadows consistently without changing identity, facial structure, hairstyle, or object placement.';
   if (hasReference) g += ' Use the reference only for requested attributes; do not transfer its people, face, pose, or unrelated composition.';
@@ -78,6 +79,9 @@ export default {
     const originalImage = incoming.get("originalImage");
     const prompt = String(incoming.get("prompt") || "").trim();
     const previous = String(incoming.get("previousInstructions") || "[]");
+    if (incoming.get("allowMatureContent") === "true") {
+      return json({ code: "LOCAL_ONLY_MODE", error: "Mature generation is local-only and is not supported by the cloud image service." }, 400, origin);
+    }
     if (!isGenerate && !validImage(image)) {
       return json({ code: image instanceof File && image.size > MAX_IMAGE_BYTES ? "IMAGE_TOO_LARGE" : "INVALID_IMAGE", error: image instanceof File && image.size > MAX_IMAGE_BYTES ? "This image is too large to process. Choose a smaller image." : "This image format isn't supported. Use JPEG, PNG, or WebP." }, 400, origin);
     }
