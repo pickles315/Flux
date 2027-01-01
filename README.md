@@ -58,9 +58,9 @@ The previous desktop operating-system development studio direction is retired. T
 - [ ] Signed release APK and versioned GitHub Releases.
 - [ ] Privacy policy and third-party processing disclosure.
 
-## Mature generation preview and future age verification
+## On-device generation and age verification
 
-Settings includes a development selector for future mature text-to-image generation. Mature mode is local-only and is currently unavailable because the app does not yet include an on-device inference runtime. Selecting it must never send the prompt to the cloud Worker; Standard generation and all photo edits continue to use the cloud service. This selector is not age verification or access control. A production release needs age/consent safeguards and a model/runtime whose license and policies permit the intended use.
+Settings includes an on-device text-to-image option for arm64 Android. Standard generation and all photo edits continue to use the Cloudflare Worker; selecting the on-device option never sends its prompt to the Worker. The first use asks permission to download a roughly 1.15 GB Stable Diffusion 1.5 model, verifies the bundle manifest and file checksums, then runs 512 × 512 generation through MNN/OpenCL. The model is stored in app-private storage and can be removed in Settings. The model license is CreativeML OpenRAIL-M and its restrictions apply; this is not age verification or access control. The native inference path still requires validation on a physical device, including the Samsung Galaxy Note10+ 5G.
 
 The centralized `CONTENT_SETTINGS` flags in `src/main.js` are:
 - `ageRestrictionsEnabled: true` — keep age-gated capabilities restricted.
@@ -69,6 +69,8 @@ The centralized `CONTENT_SETTINGS` flags in `src/main.js` are:
 - `developmentMode: true` — show the temporary preference control.
 
 Before public release, integrate an age-assurance provider and appropriate consent safeguards. The app-side preference must never be treated as proof of age or authorization.
+
+The Android local runtime is built from the pinned MNN 3.6.2 source archive with OpenCL enabled. Its native library is arm64-only, and OpenCL must be available on the phone. If the runtime or backend cannot initialize, generation fails visibly; it never falls back to Cloudflare. The model download requires an internet connection and several GB of free storage. Model weights are hosted by [SDAI MNN model archives](https://huggingface.co/moroz-ellmsha/sdai-mnn-model-archives); see the downloaded `LICENSE` and `NOTICE.md` files for model attribution and terms.
 
 ## AI model and free allowance
 
@@ -101,7 +103,7 @@ The Worker source and details are in [worker/README.md](worker/README.md). The W
 - `prompt`: latest natural-language instruction.
 - `sessionId`: edit conversation identifier.
 - `previousInstructions`: earlier user instructions.
-- `allowMatureContent`: rejected by the Worker. Mature mode is reserved for future on-device inference and must not be sent to the cloud.
+- `allowMatureContent`: rejected by the Worker. Mature text-to-image requests are handled by the Android local runtime and are never sent to this API.
 
 `POST {BACKEND_URL}/api/generate` accepts a prompt and optional `reference` image (used as a visual style guide). Both endpoints return `imageBase64` and `mimeType`. The Worker does not permanently store uploaded photos; it forwards them to Workers AI for inference.
 

@@ -2,6 +2,7 @@
 .settings-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.secondary-btn{border:1px solid var(--line);background:var(--panel);border-radius:11px;padding:11px 16px;color:var(--text);font-size:12px;font-weight:700}.endpoint-status{font-size:11px;color:var(--muted);line-height:1.5;min-height:18px;margin:10px 0 18px}.endpoint-status[data-state="success"]{color:#8ed6a5}.endpoint-status[data-state="error"]{color:#ff9a9a}.endpoint-status[data-state="loading"]{color:#c4b5fd}.secondary-btn:disabled{opacity:.5}
 
 .history-item{align-items:center;gap:8px}.history-open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;border:0;background:transparent;padding:0}.history-open span{min-width:0}.history-open b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-delete{width:34px;height:34px;flex:0 0 34px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted);font-size:20px}.history-open:focus-visible,.history-delete:focus-visible{outline:2px solid var(--purple);outline-offset:3px}
+.model-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.model-actions .danger-btn{margin:0}
 
 .danger-btn{margin-top:12px;border:1px solid #744044;background:#351e24;color:#ffb2b2;border-radius:10px;padding:10px 13px;font-size:11px;font-weight:700}.danger-btn:active{background:#49242b}.local-data{margin-top:18px}
 

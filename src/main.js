@@ -1,9 +1,10 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Media } from '@capacitor-community/media';
 
 const $ = id => document.getElementById(id);
 const DEFAULT_ENDPOINT = 'https://flux-image-api.forma-cloud.workers.dev';
+const LocalMnn = registerPlugin('MnnLocal');
 
 // Centralized content-mode settings. The selector is a development preference
 // only: age-gated capabilities stay unavailable until a real verifier and
@@ -189,8 +190,8 @@ function startGeneration() {
   $('mainImage').classList.add('hidden'); $('emptyCanvas').classList.remove('hidden');
   $('emptyCanvas').innerHTML='<span>✳</span><b>Describe an image to create</b>';
   $('saveBtn').disabled=true; $('promptInput').value=''; $('editorTitle').textContent='Create an image';
-  $('promptHint').textContent=getEffectiveContentMode()==='generation-preview'
-    ? 'Mature preview is local-only and unavailable until an on-device model is installed.'
+  $('promptHint').textContent=getEffectiveContentMode()!=='standard'
+    ? 'Generation runs on this device; the first use asks to download the model.'
     : 'Standard generation mode is on.';
   renderMessages(); updateSend(); show('editorView');
 }
@@ -327,23 +328,117 @@ async function saveHistory(label) {
   try { await persistProject(label); }
   catch (error) { console.warn('Could not save Flux project', error); toast('Edit complete, but local history could not be saved.'); }
 }
+async function applyGeneratedImage(blob, prompt, { localOnly = false } = {}) {
+  const fromText = state.mode === 'generate';
+  const previewUrl = URL.createObjectURL(blob);
+  const modelFile = await prepareModelImage(new File([blob], 'flux-result.png', { type: blob.type || 'image/png' }));
+  if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+  state.photo = modelFile; state.photoBlob = blob; state.photoUrl = previewUrl; state.mode = 'edit';
+  const versionIndex = state.versions.length;
+  state.versions.push({ blob, prompt, createdAt: Date.now(), localOnly });
+  $('emptyCanvas').classList.add('hidden'); $('mainImage').classList.remove('hidden'); $('editorTitle').textContent = 'Your canvas'; $('promptHint').textContent = 'Your next instruction builds on this result.'; $('saveBtn').disabled = false;
+  $('mainImage').src = previewUrl;
+  state.messages.push({ role: 'assistant', text: (fromText ? 'Image complete.' : 'Edit complete.') + ' Your next instruction will build on this result.', versionIndex });
+  await saveHistory(prompt);
+}
+
+let modelDownloadPromise = null;
+async function refreshLocalModelStatus() {
+  const statusElement = $('contentModeStatus');
+  const downloadButton = $('downloadLocalModel');
+  const deleteButton = $('deleteLocalModel');
+  const cancelButton = $('cancelLocalDownload');
+  if (!statusElement || !downloadButton || !deleteButton) return null;
+  if (!Capacitor.isNativePlatform()) {
+    downloadButton.disabled = true;
+    statusElement.textContent = 'On-device generation is available in the arm64 Android app only.';
+    return null;
+  }
+  try {
+    const model = await LocalMnn.getModelStatus();
+    downloadButton.disabled = !model.supported || model.installed || Boolean(modelDownloadPromise);
+    downloadButton.textContent = model.installed ? 'On-device model installed' : 'Download on-device model';
+    cancelButton.classList.toggle('hidden', !modelDownloadPromise);
+    deleteButton.classList.toggle('hidden', !model.exists);
+    if (!model.supported) {
+      statusElement.textContent = 'This device or app build does not include the arm64 on-device runtime.';
+    } else if (model.installed) {
+      statusElement.textContent = 'On-device model installed · SD 1.5 · 512 × 512.';
+    } else if (model.error) {
+      statusElement.textContent = 'The installed model needs repair: ' + model.error;
+    } else if (!modelDownloadPromise) {
+      statusElement.textContent = 'On-device model not installed. Download is about 1.15 GB; several GB of free storage are recommended.';
+    }
+    return model;
+  } catch (error) {
+    downloadButton.disabled = true;
+    statusElement.textContent = 'Could not check on-device model status: ' + error.message;
+    return null;
+  }
+}
+
+async function downloadLocalModel() {
+  if (modelDownloadPromise) return modelDownloadPromise;
+  const current = await LocalMnn.getModelStatus();
+  if (!current.supported) throw new Error('On-device inference is available only in the arm64 Android app.');
+  if (current.installed) return current;
+  if (!window.confirm('Download the on-device Stable Diffusion 1.5 model? It is about 1.15 GB and needs several GB of free storage. The download uses Wi-Fi or mobile data.')) {
+    throw new Error('Model download cancelled. Nothing was downloaded.');
+  }
+  const status = $('contentModeStatus');
+  const button = $('downloadLocalModel');
+  button.disabled = true;
+  $('cancelLocalDownload').classList.remove('hidden');
+  status.textContent = 'Downloading and verifying the on-device model… 0%. Keep Flux open until it finishes.';
+  modelDownloadPromise = LocalMnn.downloadModel();
+  try {
+    await modelDownloadPromise;
+    toast('On-device model installed');
+    return await LocalMnn.getModelStatus();
+  } finally {
+    modelDownloadPromise = null;
+    await refreshLocalModelStatus();
+  }
+}
+
+async function generateOnDevice(prompt) {
+  await downloadLocalModel();
+  const result = await LocalMnn.generate({ prompt, steps: 20 });
+  if (!result.imageBase64) throw new Error('On-device model finished without returning an image.');
+  return fetch('data:' + (result.mimeType || 'image/png') + ';base64,' + result.imageBase64).then(response => response.blob());
+}
+
 async function send() {
   const prompt = $('promptInput').value.trim();
   if (!prompt || (!state.photo && state.mode !== 'generate') || state.busy) return;
-  const localMatureGeneration = state.mode === 'generate' &&
-    getEffectiveContentMode() === 'generation-preview';
-  if (localMatureGeneration) {
-    state.messages.push({ role: 'user', text: prompt }, {
+  const selectedLocalGeneration = state.mode === 'generate' &&
+    getContentModePreference() === 'expanded';
+  const localMatureGeneration = selectedLocalGeneration &&
+    getEffectiveContentMode() !== 'standard';
+  if (selectedLocalGeneration && !localMatureGeneration) {
+    state.messages.push({ role: 'user', text: prompt, localOnly: true }, {
       role: 'assistant',
-      text: 'Mature preview is local-only, but this build does not have a local image model installed yet. Nothing was sent to Cloudflare. Switch to Standard mode to generate with the cloud service.'
+      text: 'On-device mature generation is unavailable under the current access settings. Nothing was sent to the cloud.'
     });
-    renderMessages();
-    $('promptInput').value = '';
-    updateSend();
-    await saveHistory(prompt);
-    return;
+    renderMessages(); $('promptInput').value = ''; updateSend(); await saveHistory(prompt); return;
   }
-  if (!state.endpoint) {
+  const editingLocalOnlyResult = state.mode !== 'generate' && state.versions.at(-1)?.localOnly;
+  if (editingLocalOnlyResult && getContentModePreference() === 'expanded') {
+    state.messages.push({ role: 'user', text: prompt, localOnly: true }, {
+      role: 'assistant',
+      text: 'This image was generated on your device. Photo editing uses the cloud service, so switch to Standard mode before sending it for an edit. Nothing was uploaded.'
+    });
+    renderMessages(); $('promptInput').value = ''; updateSend(); await saveHistory(prompt); return;
+  }
+  if (editingLocalOnlyResult && !window.confirm('Standard photo editing sends this locally generated image and your instruction to Cloudflare. Continue?')) return;
+  if (localMatureGeneration && state.reference) {
+    state.messages.push({ role: 'user', text: prompt, localOnly: true }, {
+      role: 'assistant',
+      text: 'On-device generation does not support reference images yet. Remove the reference or switch to Standard mode. Nothing was sent to the cloud.'
+    });
+    renderMessages(); $('promptInput').value = ''; updateSend(); await saveHistory(prompt); return;
+  }
+  if (!localMatureGeneration && !state.endpoint) {
     state.messages.push({ role: 'user', text: prompt }, {
       role: 'assistant',
       text: 'Connect your Flux editing service in Settings before sending. Your photo has not been uploaded.'
@@ -351,13 +446,19 @@ async function send() {
     renderMessages(); $('promptInput').value = ''; updateSend(); await saveHistory(prompt); return;
   }
 
-  const previousInstructions = state.messages.filter(m => m.role === 'user').map(m => m.text);
-  state.messages.push({ role: 'user', text: prompt });
+  const previousInstructions = state.messages.filter(m => m.role === 'user' && !m.localOnly).map(m => m.text);
+  state.messages.push({ role: 'user', text: prompt, localOnly: localMatureGeneration });
   state.busy = true; updateSend(); renderMessages();
   $('sendBtn').textContent = 'Working…';
   await saveHistory(prompt);
 
   try {
+  if (localMatureGeneration) {
+    const blob = await generateOnDevice(prompt);
+    await applyGeneratedImage(blob, prompt, { localOnly: true });
+    toast('Generated on this device');
+    return;
+  }
   const form = new FormData();
   if (state.mode !== 'generate') form.append('image', state.photo, 'flux-source.png');
   if (state.reference) form.append('reference', state.reference, 'flux-reference.png');
@@ -392,21 +493,13 @@ async function send() {
     }
     if (!data.imageBase64) throw new Error("The model finished processing but didn't return an image.");
     const blob = await fetch('data:' + (data.mimeType || 'image/png') + ';base64,' + data.imageBase64).then(r => r.blob());
-    const previewUrl = URL.createObjectURL(blob);
-    const modelFile = await prepareModelImage(new File([blob], 'flux-result.png', { type: blob.type || 'image/png' }));
-    if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
-    state.photo = modelFile; state.photoBlob = blob; state.photoUrl = previewUrl; state.mode='edit';
-    const versionIndex = state.versions.length;
-    state.versions.push({ blob, prompt, createdAt: Date.now() });
-    $('emptyCanvas').classList.add('hidden'); $('mainImage').classList.remove('hidden'); $('editorTitle').textContent='Your canvas'; $('promptHint').textContent='Your next instruction builds on the latest edit.'; $('saveBtn').disabled=false;
-    $('mainImage').src = previewUrl;
-    state.messages.push({ role: 'assistant', text: 'Edit complete. Your next instruction will build on this result.', versionIndex });
-    await saveHistory(prompt); toast('Edit complete');
+    await applyGeneratedImage(blob, prompt);
+    toast('Edit complete');
   } catch (error) {
     const message = error instanceof TypeError
-      ? "Flux couldn't connect to its image service. Check your internet connection."
+      ? (localMatureGeneration ? "The on-device model could not run. Check the model and device storage." : "Flux couldn't connect to its image service. Check your internet connection.")
       : error.message;
-    state.messages.push({ role: 'assistant', text: 'Could not complete the edit: ' + message });
+    state.messages.push({ role: 'assistant', text: 'Could not complete the ' + (state.mode === 'generate' ? 'generation: ' : 'edit: ') + message });
     await saveHistory(prompt);
   } finally {
     state.busy = false; $('sendBtn').textContent = 'Send ↗';
@@ -527,24 +620,68 @@ function renderContentModeSettings() {
   if (!contentModeSlider || !contentModeValue || !contentModeStatus) return;
   const preference = getContentModePreference();
   contentModeSlider.value = preference === 'expanded' ? '1' : '0';
-  contentModeValue.textContent = preference === 'expanded' ? 'Mature preview' : 'Standard';
+  contentModeValue.textContent = preference === 'expanded' ? 'On-device' : 'Standard';
   const effectiveMode = getEffectiveContentMode();
-  contentModeStatus.textContent = effectiveMode === 'generation-preview'
-    ? 'Local-only mode selected, but on-device model support is not installed yet. No cloud request will be made.'
+  contentModeStatus.textContent = effectiveMode !== 'standard'
+    ? 'Mature text-to-image requests stay on this device. Photo edits always remain standard.'
     : 'Mature generation is off. Photo edits always remain in standard mode.';
 }
 if (contentModeSlider) {
-  contentModeSlider.addEventListener('input', () => {
+  contentModeSlider.addEventListener('input', async () => {
     const preference = setContentModePreference(contentModeSlider.value === '1' ? 'expanded' : 'standard');
-    contentModeValue.textContent = preference === 'expanded' ? 'Mature preview' : 'Standard';
+    contentModeValue.textContent = preference === 'expanded' ? 'On-device' : 'Standard';
     if (state.mode === 'generate') {
       $('promptHint').textContent=preference === 'expanded'
-        ? 'Mature preview is local-only and unavailable until an on-device model is installed.'
+        ? 'Generation stays on this device. Photo edits still use the cloud service.'
         : 'Standard generation mode is on.';
     }
     renderContentModeSettings();
+    if (preference === 'expanded' && getEffectiveContentMode() !== 'standard' && Capacitor.isNativePlatform()) {
+      try { await downloadLocalModel(); }
+      catch (error) {
+        if (error.message !== 'Model download cancelled. Nothing was downloaded.') {
+          contentModeStatus.textContent = error.message;
+        }
+      }
+    } else if (preference === 'expanded' && getEffectiveContentMode() === 'standard') {
+      contentModeStatus.textContent = 'Mature generation is blocked until access settings are configured. No cloud request will be made.';
+    } else {
+      await refreshLocalModelStatus();
+    }
   });
   renderContentModeSettings();
+}
+$('downloadLocalModel').onclick = async () => {
+  try { await downloadLocalModel(); }
+  catch (error) { $('contentModeStatus').textContent = error.message; }
+};
+$('cancelLocalDownload').onclick = async () => {
+  try {
+    await LocalMnn.cancelModelDownload();
+    $('contentModeStatus').textContent = 'Stopping the model download…';
+  } catch (error) {
+    $('contentModeStatus').textContent = 'Could not cancel download: ' + error.message;
+  }
+};
+$('deleteLocalModel').onclick = async () => {
+  if (!window.confirm('Remove the on-device model? You can download it again later.')) return;
+  try {
+    await LocalMnn.deleteModel();
+    await refreshLocalModelStatus();
+  } catch (error) {
+    $('contentModeStatus').textContent = 'Could not remove model: ' + error.message;
+  }
+};
+if (Capacitor.isNativePlatform()) {
+  LocalMnn.addListener('modelDownloadProgress', event => {
+    $('contentModeStatus').textContent = 'Downloading and verifying the on-device model… ' + event.progress + '%. Keep Flux open until it finishes.';
+  });
+  LocalMnn.addListener('generationProgress', event => {
+    if (state.busy && getEffectiveContentMode() !== 'standard') {
+      $('sendBtn').textContent = 'Generating ' + event.progress + '%';
+    }
+  });
+  refreshLocalModelStatus();
 }
 $('testEndpoint').onclick = async () => {
   const endpoint = DEFAULT_ENDPOINT;
