@@ -1,6 +1,8 @@
 package com.flux.mnn;
 
 import android.os.Build;
+import android.app.ActivityManager;
+import android.content.Context;
 import android.os.Environment;
 import android.content.ContentValues;
 import android.net.Uri;
@@ -122,6 +124,15 @@ public class MnnLocalPlugin extends Plugin {
             checkpoint.put("nativeHeapAllocatedBytes", Debug.getNativeHeapAllocatedSize());
             checkpoint.put("nativeHeapFreeBytes", Debug.getNativeHeapFreeSize());
             checkpoint.put("nativeHeapSizeBytes", Debug.getNativeHeapSize());
+            checkpoint.put("processPssKb", Debug.getPss());
+            ActivityManager activityManager = (ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+            if (activityManager != null) {
+                ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
+                activityManager.getMemoryInfo(memoryInfo);
+                checkpoint.put("systemAvailableMemoryBytes", memoryInfo.availMem);
+                checkpoint.put("systemTotalMemoryBytes", memoryInfo.totalMem);
+                checkpoint.put("systemLowMemory", memoryInfo.lowMemory);
+            }
             byte[] bytes = checkpoint.toString().getBytes(StandardCharsets.UTF_8);
             try (FileOutputStream output = new FileOutputStream(temporary)) {
                 output.write(bytes);
