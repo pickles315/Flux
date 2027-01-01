@@ -720,7 +720,16 @@ async function showPendingCrashReport() {
       await LocalMnn.clearCrashReport();
       window.alert('Crash report copied. Paste it into your ChatGPT conversation so we can inspect it.');
     } else {
-      window.alert('Flux saved the crash report but could not copy it. It will ask again the next time you open Flux.');
+      try {
+        const exported = await LocalMnn.exportCrashReport();
+        if (exported?.saved) {
+          window.alert('Crash report saved to your Downloads folder as Flux-crash-report.txt. Attach that file in your ChatGPT conversation.');
+        } else {
+          window.alert('Flux could not export the crash report. It remains saved privately in the app and will ask again next time.');
+        }
+      } catch (exportError) {
+        window.alert('Flux could not save the report to Downloads: ' + (exportError?.message || 'unknown error') + '. The report remains saved privately in the app.');
+      }
     }
   } catch (error) {
     console.warn('Could not check for a saved Flux crash report', error);
